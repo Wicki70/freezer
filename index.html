@@ -118,6 +118,7 @@ td .flag{font-size:11px;padding:0 6px}
 <h2 id="dTitle"></h2><div id="dInfo" class="sub"></div>
 <label>Serial number<input id="no" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Leave blank to number it for me"></label>
 <label>What is it?<input id="name" required maxlength="80"></label>
+<div id="finder" class="stack"><div class="row"><button type="button" id="bcBtn">📷 Scan package barcode</button><button type="button" id="lkBtn">🔎 No barcode? Look it up</button></div><div id="lkRes" class="stack" hidden></div></div>
 <div class="two"><label>Type<select id="type"><option>Meat</option><option>Veggies</option><option>Leftovers</option><option>Other</option></select></label>
 <label>Shelf<select id="shelf"></select></label></div>
 <label>How much<input id="qty" maxlength="30" placeholder="2 lb, 3 bags"></label>
@@ -241,13 +242,15 @@ function open(id,label){
  for(const k of ["name","type","shelf","qty","added","useBy"])if(i)$(k).value=i[k]||"";
  if(!i)$("added").value=ymd(new Date());
  $("no").value=i?serial(i):pending||"";
+ $("finder").hidden=!!i;$("lkRes").hidden=true;$("lkRes").replaceChildren();
  $("useIt").hidden=!i;$("useOne").hidden=!i||!!i.usedAt||!(parseInt(i.qty)>1);$("del").hidden=!i;$("useIt").textContent=i&&i.usedAt?"Put back":"Mark used";$("del").textContent="Delete";
  if(!$("dlg").open)$("dlg").showModal();
 }
 async function write(fn){
  if(!db){fail("Saving isn't available here. Open the page signed in to Claude.");return}
  $("ok").disabled=true;
- try{await fn();$("dlg").close()}catch(e){fail("That didn't save. Check your connection and that you have edit access, then try again.")}
+ const again=scanFlow&&!editing;
+ try{await fn();$("dlg").close();if(again)setTimeout(()=>camStart("open"),400)}catch(e){fail("That didn't save. Check your connection and that you have edit access, then try again.")}
  $("ok").disabled=false;
 }
 function fail(m){$("err").textContent=m;$("err").hidden=false}
@@ -259,7 +262,7 @@ $("form").onsubmit=e=>{e.preventDefault();const f=fields();if(!f.name){fail("Typ
 $("useIt").onclick=()=>{const no=number();if(no)write(()=>db.doc("items/"+editing).update({...fields(),...no,usedAt:items[editing].usedAt?"":ymd(new Date())}))};
 $("useOne").onclick=()=>write(()=>{const f=fields(),n=parseInt(f.qty);if(n>1)f.qty=f.qty.replace(/^\s*\d+/,n-1);else return db.doc("items/"+editing).update({...f,usedAt:ymd(new Date())});return db.doc("items/"+editing).update(f)});
 $("del").onclick=()=>{if($("del").textContent==="Delete"){$("del").textContent="Tap again to delete";return}write(()=>db.doc("items/"+editing).delete())};
-$("cancel").onclick=()=>$("dlg").close();
+$("cancel").onclick=()=>{scanFlow=false;$("dlg").close()};$("dlg").addEventListener("cancel",()=>{scanFlow=false});
 document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{const d=new Date(($("added").value||ymd(new Date()))+"T12:00"),day=d.getDate();d.setMonth(d.getMonth()+ +b.dataset.m);if(d.getDate()!==day)d.setDate(0);$("useBy").value=ymd(d)});
 $("addBtn").onclick=()=>open(null);
 function route(){if(!ready)return;const m=location.hash.match(/^#([FM]-\d+)$/i);if(!m)return;const l=m[1].toUpperCase();const hit=byNo(l);open(hit?hit.id:null,l);history.replaceState(null,"",location.pathname+location.search)}
@@ -355,48 +358,67 @@ if(/^#[FM]-\d+$/i.test(location.hash))intro.style.display="none",intro.classList
 const codeOf=t=>{const m=String(t||"").trim().match(/(?:^|#)([FM]-\d+)$/i);return m?m[1].toUpperCase().replace(/^([FM]-)(\d+)$/,(x,p,n)=>p+n.padStart(3,"0")):null};
 let stream=null,camMode="open",camLast="",camAt=0,camRun=false;
 function camText(m,bad){$("camMsg").textContent=m;$("camMsg").style.color=bad?"var(--bad)":""}
-function camLabel(){$("camT").textContent=camMode==="remove"?"Scan to remove":"Scan to add";$("camMode").textContent=camMode==="remove"?"Switch to: scan to add":"Switch to: remove items"}
+function camLabel(){$("camMode").hidden=camMode==="code";$("camT").textContent=camMode==="remove"?"Scan to remove":camMode==="code"?"Scan package barcode":"Scan to add";$("camMode").textContent=camMode==="remove"?"Switch to: scan to add":"Switch to: remove items"}
 async function camStart(mode){
- if(typeof jsQR!=="function"){note("The label reader didn't load. Check your connection and reload.");return}
+ if(mode!=="code"&&typeof jsQR!=="function"){note("The label reader didn't load. Check your connection and reload.");return}
  if(!ready){note("Your list is still loading.");return}
  camMode=mode;camLast="";camLabel();camText("Starting the camera…");$("cam").showModal();
+ if(mode==="code"&&!("BarcodeDetector" in window)){camText("This phone's browser can't read package barcodes. Use Look it up instead.",true);return}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
   try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
-  const v=$("camV");v.srcObject=stream;await v.play();camText(camMode==="remove"?"Point at a label to mark it used.":"Point at a freezer label or the barcode on the package.");camRun=true;camLoop()}
+  const v=$("camV");v.srcObject=stream;await v.play();camText(camMode==="remove"?"Point at a label to mark it used.":camMode==="code"?"Point at the barcode on the package.":"Point at a freezer label or the barcode on the package.");camRun=true;camLoop()}
  catch(e){camText("The camera isn't available. Allow camera access for this page, or use Label from a photo.",true)}
 }
 function camStop(){camRun=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("camV").srcObject=null}
-let bd=null,busy=false;
+let bd=null,busy=false,scanFlow=false;
 const native="BarcodeDetector" in window;
 async function camScan(v){
  let hit=null;
  if(native){
   try{bd=bd||new BarcodeDetector({formats:["qr_code","ean_13","ean_8","upc_a","upc_e"]});
-   for(const r of await bd.detect(v)){if(r.format==="qr_code"){const c=codeOf(r.rawValue);if(c){hit={q:c};break}}else if(camMode==="open"){hit={p:r.rawValue};break}}}catch(e){}
+   for(const r of await bd.detect(v)){if(r.format==="qr_code"){if(camMode==="code")continue;const c=codeOf(r.rawValue);if(c){hit={q:c};break}}else if(camMode!=="remove"){hit={p:r.rawValue};break}}}catch(e){}
  }
- if(!hit&&typeof jsQR==="function"){
+ if(!hit&&camMode!=="code"&&typeof jsQR==="function"){
   const k=Math.min(1,960/v.videoWidth),c=camLoop.c||(camLoop.c=document.createElement("canvas"));c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
   const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,c.width,c.height);
   const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:"dontInvert"});const q=r&&codeOf(r.data);if(q)hit={q};
  }
  if(!hit||!camRun)return;
  const key=hit.q||hit.p;if(key===camLast&&Date.now()-camAt<3500)return;
- camLast=key;camAt=Date.now();if(hit.q)camHit(hit.q);else camProduct(hit.p);
+ camLast=key;camAt=Date.now();if(hit.q)camHit(hit.q);else if(camMode==="code")camFill(hit.p);else camProduct(hit.p);
 }
+const guessType=t=>/meat|poultry|beef|pork|chicken|turkey|steak|bacon|ham|sausage|brat|burger|fish|salmon|shrimp|seafood|ribs|roast|lamb|jerky/i.test(t)?"Meat":/vegetable|fruit|berry|berries|pea|corn|bean|broccoli|spinach|potato|carrot|pepper|veggie|mango|peach/i.test(t)?"Veggies":/soup|chili|stew|leftover|casserole|lasagna|sauce|meal/i.test(t)?"Leftovers":"Other";
+async function lookupBarcode(code){
+ try{const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,brands,quantity,categories_tags");const j=await r.json();if(j.status===1)return j.product}catch(e){}
+ return null}
+function applyProduct(p,why){
+ const b=(p.brands||"").split(",")[0].trim(),n=(p.product_name||"").trim();
+ $("name").value=((b&&!n.toLowerCase().includes(b.toLowerCase())?b+" ":"")+n).slice(0,80);
+ $("qty").value=(p.quantity||"").slice(0,30);
+ $("type").value=guessType((p.categories_tags||[]).join(" ")+" "+n);
+ $("dInfo").textContent=why+" Check it, pick a shelf, then save."}
 async function camProduct(code){
  camStop();$("cam").close();note("Looking up barcode "+code+"…");
- let p=null;
- try{const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,brands,quantity,categories_tags");const j=await r.json();if(j.status===1)p=j.product}catch(e){}
- note("");open(null);
- if(p&&(p.product_name||p.brands)){
-  const b=(p.brands||"").split(",")[0].trim(),n=(p.product_name||"").trim();
-  $("name").value=((b&&!n.toLowerCase().includes(b.toLowerCase())?b+" ":"")+n).slice(0,80);
-  $("qty").value=(p.quantity||"").slice(0,30);
-  const c=(p.categories_tags||[]).join(" ");
-  $("type").value=/meat|poultry|beef|pork|chicken|fish|seafood|sausage/.test(c)?"Meat":/vegetable|fruit|legume|potato/.test(c)?"Veggies":"Other";
-  $("dInfo").textContent="Filled in from barcode "+code+". Check it, pick a shelf, then save."}
+ const p=await lookupBarcode(code);note("");open(null);
+ if(p&&(p.product_name||p.brands))applyProduct(p,"Filled in from barcode "+code+".");
  else $("dInfo").textContent="Barcode "+code+" wasn't found. Type what it is."
 }
+async function camFill(code){
+ camStop();$("cam").close();$("dInfo").textContent="Looking up barcode "+code+"…";
+ const p=await lookupBarcode(code);
+ if(p&&(p.product_name||p.brands))applyProduct(p,"Filled in from barcode "+code+".");
+ else $("dInfo").textContent="Barcode "+code+" wasn't found. Type what it is, or tap Look it up."
+}
+$("bcBtn").onclick=()=>camStart("code");
+$("lkBtn").onclick=async()=>{
+ const q=$("name").value.trim();if(!q){fail("Type what it is first, then tap Look it up.");return}
+ $("err").hidden=true;$("type").value=guessType(q);
+ const box=$("lkRes");box.hidden=false;box.replaceChildren(Object.assign(document.createElement("div"),{className:"sub",textContent:"Looking up…"}));
+ let list=[];
+ try{const r=await fetch("https://world.openfoodfacts.org/cgi/search.pl?search_terms="+encodeURIComponent(q)+"&search_simple=1&action=process&json=1&page_size=6&fields=product_name,brands,quantity,categories_tags");const j=await r.json();list=(j.products||[]).filter(p=>p.product_name)}catch(e){}
+ const items=list.map(p=>{const b=document.createElement("button");b.type="button";b.textContent=[(p.brands||"").split(",")[0],p.product_name,p.quantity].filter(Boolean).join(" · ");b.onclick=()=>{applyProduct(p,"Filled in from a match.");box.hidden=true};return b});
+ const keep=document.createElement("div");keep.className="sub";keep.textContent=items.length?"Tap a match, or keep what you typed. The type was guessed from the name.":"Nothing found. Kept what you typed. The type was guessed from the name.";
+ box.replaceChildren(keep,...items)};
 function camLoop(){
  if(!camRun)return;const v=$("camV");
  if(!busy&&v.readyState>=2&&v.videoWidth){busy=true;camScan(v).catch(()=>{}).finally(()=>{busy=false})}
@@ -408,9 +430,9 @@ async function camHit(l){
  try{await db.doc("items/"+it.id).update({usedAt:ymd(new Date())});camText("✓ Removed "+it.name+" ("+l+"). Scan the next one.")}
  catch(e){camText("Couldn't save "+l+". Try again.",true);camLast=""}
 }
-$("hCam").onclick=()=>camStart("open");$("hRem").onclick=()=>camStart("remove");
+$("hCam").onclick=()=>{scanFlow=true;camStart("open")};$("hRem").onclick=()=>{scanFlow=false;camStart("remove")};
 $("camMode").onclick=()=>{camMode=camMode==="remove"?"open":"remove";camLast="";camLabel();camText(camMode==="remove"?"Point at a label to mark it used.":"Point at a freezer label or the barcode on the package.")};
-$("camClose").onclick=()=>{camStop();$("cam").close()};
+$("camClose").onclick=()=>{camStop();$("cam").close();if(!$("dlg").open)scanFlow=false};
 $("cam").addEventListener("cancel",camStop);
 
 // ---- storage: Google Sheet through the Apps Script web app ----
