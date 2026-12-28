@@ -68,7 +68,6 @@ td .flag{font-size:11px;padding:0 6px}
 <main>
 <h1>Freezer inventory</h1>
 <p class="sub" id="sum">Loading your freezer…</p>
-<div class="row" id="fzSw" role="group" aria-label="Which freezer"><button type="button" data-fz="All">All</button><button type="button" data-fz="Upstairs">⬆️ Upstairs</button><button type="button" data-fz="Downstairs">⬇️ Downstairs</button></div>
 
 <p id="note" role="status" hidden></p>
 <p style="margin:0 0 12px"><button id="back" type="button" hidden>‹ Home</button></p>
@@ -91,6 +90,7 @@ td .flag{font-size:11px;padding:0 6px}
 <input id="qrPhoto" type="file" accept="image/*" hidden>
 <section id="listView" class="stack" hidden>
 <input id="q" type="search" placeholder="Search name or label number" aria-label="Search">
+<div class="row fzSw" role="group" aria-label="Which freezer"><button type="button" data-fz="All">All</button><button type="button" data-fz="Upstairs">⬆️ Upstairs</button><button type="button" data-fz="Downstairs">⬇️ Downstairs</button></div>
 <div class="two"><select id="fType" aria-label="Filter by type"></select><select id="fShelf" aria-label="Filter by shelf"></select></div>
 
 <button id="soon" aria-pressed="false">Show only “use soon”</button>
@@ -98,7 +98,7 @@ td .flag{font-size:11px;padding:0 6px}
 <div id="selBar" class="row" hidden><button type="button" id="selAll">Select all shown</button><button type="button" id="selDel" disabled>Delete</button><button type="button" id="selCancel">Cancel</button></div>
 <div id="list"></div>
 </section>
-<section id="fzView" hidden><div id="cab"></div></section>
+<section id="fzView" hidden><div class="row fzSw" role="group" aria-label="Which freezer"><button type="button" data-fz="All">All</button><button type="button" data-fz="Upstairs">⬆️ Upstairs</button><button type="button" data-fz="Downstairs">⬇️ Downstairs</button></div><div id="cab"></div></section>
 <section id="labView" class="stack" hidden>
 <p style="margin:0">Saves a Letter-size PDF. Leave “How many labels” blank for one sheet, or type 100 or 200 for several. Print on US Letter at <b>Actual size</b> (not “fit”), one-sided. Test on plain paper first.</p>
 <label>Label sheet<select id="layout"><option value="q">20 per sheet, 1½ in squares (your Avery labels)</option><option value="s">30 per sheet, 1 × 2⅝ in (Avery 5160)</option><option value="l">10 per sheet, 2 × 4 in (Avery 5163)</option></select></label>
@@ -157,15 +157,16 @@ document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>pickFz(b.dataset.
 document.querySelectorAll("[data-fz]").forEach(b=>b.onclick=()=>setFz(b.dataset.fz));
 function render(){
  document.querySelectorAll("[data-fz]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.fz===curFz)));
- const all=Object.values(items).filter(i=>curFz==="All"||fzOf(i)===curFz),inn=all.filter(i=>!i.usedAt),soon=inn.filter(flag).length;
- if(ready)$("sum").textContent=inn.length+(inn.length===1?" item":" items")+" in the "+(curFz==="All"?"freezers":curFz.toLowerCase()+" freezer")+", "+soon+" to use soon";
+ const F=view==="in"||view==="used"||view==="fz"?curFz:"All";
+ const all=Object.values(items).filter(i=>F==="All"||fzOf(i)===F),inn=all.filter(i=>!i.usedAt),soon=inn.filter(flag).length;
+ if(ready)$("sum").textContent=inn.length+(inn.length===1?" item":" items")+" in the "+(F==="All"?"freezers":F.toLowerCase()+" freezer")+", "+soon+" to use soon";
  const shelves=[...new Set([...ZONES,...all.map(i=>i.shelf).filter(Boolean)])];
  options($("fType"),"All types",Object.keys(LIMIT));options($("fShelf"),"All shelves",shelves);
  cabinet(inn);
  const q=$("q").value.trim().toLowerCase(),onlySoon=$("soon").getAttribute("aria-pressed")==="true";
  const rows=(view==="used"?all.filter(i=>i.usedAt):inn).filter(i=>(!q||(i.name+" "+serial(i)).toLowerCase().includes(q))&&(!$("fType").value||i.type===$("fType").value)&&(!$("fShelf").value||i.shelf===$("fShelf").value)&&(!onlySoon||view==="used"||flag(i)));
  const used=view==="used",today=ymd(new Date()),age=i=>Math.max(0,days(i.added,i.usedAt||today));
- const spotName=i=>[curFz==="All"?fzOf(i):"",OLD[i.shelf]||i.shelf||""].filter(Boolean).join(" · ");
+ const spotName=i=>[F==="All"?fzOf(i):"",OLD[i.shelf]||i.shelf||""].filter(Boolean).join(" · ");
  // without a use-by date, suggest one from the same age limit that raises "Use soon"
  const eatBy=i=>i.useBy||ymd(new Date(Date.parse(i.added+"T12:00")+(LIMIT[i.type]||180)*864e5));
  const cols=[["name","Item",i=>i.name.toLowerCase()],used?["end","Used",i=>i.usedAt]:["end","Eat by",eatBy],["days","Days in",age]];
