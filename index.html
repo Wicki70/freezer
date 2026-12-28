@@ -99,7 +99,7 @@ td .flag{font-size:11px;padding:0 6px}
 </section>
 <section id="fzView" hidden><div id="cab"></div></section>
 <section id="labView" class="stack" hidden>
-<p style="margin:0">Save one sheet as a picture, or type how many labels you want (like 100 or 200) and save them all as one PDF. Print on US Letter at <b>100% size</b> (not “fit to page”). Test on plain paper first.</p>
+<p style="margin:0">Saves a Letter-size PDF. Leave “How many labels” blank for one sheet, or type 100 or 200 for several. Print on US Letter at <b>Actual size</b> (not “fit”), one-sided. Test on plain paper first.</p>
 <label>Label sheet<select id="layout"><option value="q">20 per sheet, 1½ in squares (your Avery labels)</option><option value="s">30 per sheet, 1 × 2⅝ in (Avery 5160)</option><option value="l">10 per sheet, 2 × 4 in (Avery 5163)</option></select></label>
 <div id="adj" class="stack"><p class="sub" style="margin:0">These spacings are estimates. Print on plain paper with outlines on, hold it against a label sheet up to a window, then measure your sheet in inches and correct them.</p>
 <div class="two"><label>Top edge to first label<input id="mt" type="number" step="0.01" value="0.75"></label><label>Left edge to first label<input id="ml" type="number" step="0.01" value="0.5"></label><label>Gap between columns<input id="gx" type="number" step="0.01" value="0.5"></label><label>Gap between rows<input id="gy" type="number" step="0.01" value="0.5"></label></div>
@@ -337,7 +337,7 @@ for(const id of ["mt","ml","gx","gy"]){try{const v=localStorage.getItem("fz-"+id
 $("line").onchange=()=>draw();
 $("layout").onchange=()=>{draw();cntNote()};$("pet").onchange=()=>draw();$("pname").onchange=()=>draw();$("start").oninput=()=>{draw();cntNote()};$("cnt").oninput=cntNote;
 const PER=()=>({q:20,s:30,l:10}[$("layout").value]);
-function cntNote(){const per=PER(),t=Math.min(1000,Math.max(1,parseInt($("cnt").value)||per)),pg=Math.ceil(t/per),f=startN();$("cntNote").textContent=t+" labels: "+pad(f)+" to "+pad(f+t-1)+(pg>1?", saved as one PDF with "+pg+" sheets.":", saved as one picture.")}
+function cntNote(){const per=PER(),t=Math.min(1000,Math.max(1,parseInt($("cnt").value)||per)),pg=Math.ceil(t/per),f=startN();$("cntNote").textContent=t+" labels: "+pad(f)+" to "+pad(f+t-1)+", saved as a Letter-size PDF ("+pg+(pg>1?" sheets":" sheet")+")."}
 function makePdf(jp){
  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
  const push=d=>{const u=typeof d==="string"?enc.encode(d):d;parts.push(u);len+=u.length};
@@ -358,12 +358,11 @@ const toBlob=(t,q)=>new Promise(res=>$("sheet").toBlob(res,t,q));
 $("save").onclick=async()=>{ const first=startN(),per=PER(),total=Math.min(1000,Math.max(1,parseInt($("cnt").value)||per)),pages=Math.ceil(total/per);
  const btn=$("save");btn.disabled=true;let blob,name;
  try{
-  if(pages===1){draw(first,total);blob=await toBlob("image/png");name="freezer-labels-"+pad(first)+".png"}
-  else{const jp=[];for(let p=0;p<pages;p++){note("Making sheet "+(p+1)+" of "+pages+"…");await new Promise(r=>setTimeout(r,30));draw(first+p*per,Math.min(per,total-p*per));jp.push(new Uint8Array(await (await toBlob("image/jpeg",.95)).arrayBuffer()))}
-   blob=makePdf(jp);name="freezer-labels-"+pad(first)+"-to-"+pad(first+total-1)+".pdf"}
+  {const jp=[];for(let p=0;p<pages;p++){note("Making sheet "+(p+1)+" of "+pages+"…");await new Promise(r=>setTimeout(r,30));draw(first+p*per,Math.min(per,total-p*per));jp.push(new Uint8Array(await (await toBlob("image/jpeg",.95)).arrayBuffer()))}
+   blob=makePdf(jp);name="freezer-labels-"+pad(first)+(total>1?"-to-"+pad(first+total-1):"")+".pdf"}
   await dl.save({filename:name,data:blob})
  }catch(e){note("The labels weren't saved. Tap Save again to retry.");btn.disabled=false;draw();return}
- btn.disabled=false;note("Saved "+pad(first)+" to "+pad(first+total-1)+(pages>1?" ("+pages+" sheets in one PDF).":"."));
+ btn.disabled=false;note("Saved "+pad(first)+" to "+pad(first+total-1)+" ("+pages+(pages>1?" sheets":" sheet")+" as a PDF).");
  if(db&&first+total>next){try{await db.doc("meta/labels").set({next:first+total});$("start").value=first+total}catch(e){note("Saved, but the next label number didn't. Start your next labels at "+(first+total)+".")}}
  draw();cntNote()};
 $("start").value=1;cntNote();tab("home");
