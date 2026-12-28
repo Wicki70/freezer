@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Freezer inventory</title>
+<meta name="claude:search" content="A household freezer inventory. Add food with a date and use-by date, sort and filter what is inside, mark things used, and save sheets of numbered QR code labels to print. Also a pantry or storage tracker.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+/* layout: header, tabs, filter bar, one-column list of freezer tags; forms slide up in a dialog */
+:root{--bg:#eef3f6;--card:#fff;--ink:#12232e;--mute:#566b78;--line:#cbd8df;--accent:#0b6e99;--warn:#9a5700;--warnbg:#fff0d6;--bad:#a8242f;--badbg:#fde4e6;--display:"Barlow Condensed",system-ui,sans-serif;--body:"Barlow",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d171d;--card:#15232c;--ink:#e8f1f5;--mute:#96abb7;--line:#2a3e4a;--accent:#63c3e8;--warn:#ffc266;--warnbg:#3b2c10;--bad:#ff9aa2;--badbg:#431c21}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d171d;--card:#15232c;--ink:#e8f1f5;--mute:#96abb7;--line:#2a3e4a;--accent:#63c3e8;--warn:#ffc266;--warnbg:#3b2c10;--bad:#ff9aa2;--badbg:#431c21}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--body)}
+main{max-width:680px;margin:0 auto;padding:16px 16px 96px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}h1{font-size:34px}h2{font-size:26px}
+.sub{color:var(--mute);margin:0 0 12px;font-variant-numeric:tabular-nums}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:42px;min-width:0}
+input,select{width:100%}button{cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stack{display:flex;flex-direction:column;gap:10px}[hidden]{display:none!important}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;width:100%;padding:12px}
+.item b{font-size:18px;overflow-wrap:anywhere}.item small{color:var(--mute)}
+.age{grid-column:2;grid-row:1/span 3;text-align:right;font:600 24px var(--display);font-variant-numeric:tabular-nums}
+.age small{display:block;font:400 13px var(--body)}
+.flag{display:inline-block;border-radius:99px;padding:1px 9px;font-size:13px;font-weight:600;background:var(--warnbg);color:var(--warn)}
+.flag.bad{background:var(--badbg);color:var(--bad)}
+label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute)}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(520px,calc(100vw - 24px))}
+dialog::backdrop{background:#0008}
+.add{display:block;width:100%;margin:0 0 10px}
+#note{background:var(--warnbg);color:var(--warn);padding:10px 12px;border-radius:8px}
+canvas{width:100%;height:auto;background:#fff;border:1px solid var(--line)}
+
+#tabs{display:grid;grid-template-columns:1fr 1fr}
+#intro{position:fixed;inset:0;z-index:9;background:linear-gradient(#304854,#24363f);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;transition:opacity .6s}
+#intro.gone{opacity:0;pointer-events:none}
+.skip{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;color:#fff;background:#0008;border-radius:99px;padding:8px 18px;white-space:nowrap}
+.stage{position:relative;width:min(100vw,56.25vh);aspect-ratio:9/16;container-type:size;transform-origin:51% 51%}
+.stage video,.stage>img{position:absolute;inset:0;width:100%;height:100%}
+.stage>img{display:none}#intro.still video{display:none}#intro.still .stage>img{display:block}
+#intro.open .stage{transition:transform .9s ease-in;transform:scale(1.8)}
+#cab{background:#f4f6f7;border:1px solid #c2cacd;border-radius:18px;padding:10px;box-shadow:0 10px 24px #0002;display:flex;flex-direction:column;gap:8px;color:#12232e}
+.zone{background:linear-gradient(#e3f4fb,#fbfeff);border-radius:6px;border-bottom:6px solid #9fb6c2;padding:8px;min-height:76px}
+.zone.drawer{background:#c4e4f2;border:2px solid #86b6cd;border-top:10px solid #6fa3bc;border-radius:6px 6px 12px 12px}
+.zone header{display:flex;justify-content:space-between;align-items:center;font:600 17px var(--display);margin-bottom:4px}
+.zone button{color:#12232e;background:#fff;border-color:#b5ccd8;min-height:36px;padding:5px 10px;font-size:14px;max-width:100%;overflow-wrap:anywhere}
+.zone button.hot{background:#fff0d6;border-color:#c98a2b}.zone button.over{background:#fde4e6;border-color:#a8242f}
+#home{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#home button{min-height:86px;font:600 20px var(--display);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#home button span{font-size:28px}#home .wide,#home input{grid-column:1/-1}#home button.wide{min-height:56px}
+#revList .two{grid-template-columns:auto 1fr;align-items:center}#revList input[type=checkbox]{width:24px;min-height:24px}
+#list{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 1px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th button{border:0;background:none;padding:4px 0;min-height:36px;font:600 14px var(--display);white-space:nowrap}
+tbody tr{cursor:pointer}tr.hot td:first-child{box-shadow:inset 4px 0 var(--warn)}tr.over td:first-child{box-shadow:inset 4px 0 var(--bad)}
+th:first-child,td:first-child{padding-left:10px}th:not(:first-child),td:not(:first-child){white-space:nowrap;padding-right:10px;width:1%}td.chk{width:1%;padding:0 0 0 10px}td.chk input{width:24px;min-height:24px}tr.picked{background:var(--warnbg)}#selDel{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:600}#selDel:disabled{opacity:.45}td.guess{font-style:italic;color:var(--mute)}
+td small{display:block;color:var(--mute);font-size:12px}button.nm{border:0;background:none;padding:0;min-height:0;font-weight:600;text-align:left}
+td .flag{font-size:11px;padding:0 6px}
+.panel{grid-column:1/-1;display:flex;flex-direction:column;gap:8px}.panel h2{font-size:20px}
+#home .panel button{min-height:40px;font:400 15px var(--body);flex-direction:row;justify-content:flex-start;gap:6px}
+#home button.due{border-left:5px solid var(--warn);text-align:left}#home button.due.over{border-left-color:var(--bad)}
+#qa{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#home button#replay{grid-column:1/-1;justify-self:center;min-height:32px;padding:4px 12px;font:400 13px var(--body);color:var(--mute)}
+</style></head><body>
+<div id="intro" aria-hidden="true"><div class="skip">Tap anywhere to skip</div><div class="stage"><video id="vid" src="door2.mp4" poster="closed.jpg" muted playsinline preload="auto"></video><img src="open.jpg" alt=""></div></div></div>
+<main>
+<h1>Freezer inventory</h1>
+<p class="sub" id="sum">Loading your freezer…</p>
+
+<p id="note" role="status" hidden></p>
+<p style="margin:0 0 12px"><button id="back" type="button" hidden>‹ Home</button></p>
+<button type="button" class="primary add" id="addBtn" disabled hidden>Add without a label</button>
+<section id="home">
+<input id="hq" type="search" placeholder="Search what's in the freezer" aria-label="Search the freezer">
+<div id="soonBox" class="panel" hidden><h2>Use soon</h2><div id="soonList" class="stack"></div></div>
+<button type="button" id="qBtn" class="wide" aria-expanded="false" aria-controls="quick">⚡ Quick add</button>
+<div class="panel" id="qBox" hidden><div id="quick" class="row"></div><p id="qa" role="status" hidden><span></span> <button type="button" id="undo">Undo</button> <button type="button" id="fix">Edit</button></p></div>
+<button type="button" id="hCam" class="primary wide">📷 Scan a label</button>
+<button type="button" id="hRem"><span>➖</span>Scan to remove</button>
+<button type="button" id="hScan"><span>🔳</span>Label from a photo</button>
+<button type="button" id="hAdd"><span>➕</span>Add by hand</button>
+<button type="button" id="tIn"><span>📋</span>List of items</button>
+<button type="button" id="tFz"><span>🧊</span>Freezer view</button>
+<button type="button" id="tUsed"><span>✅</span>Used up</button>
+<button type="button" id="tLab"><span>🏷️</span>Print labels</button>
+<button type="button" id="replay">Open the freezer door again</button>
+</section>
+<input id="qrPhoto" type="file" accept="image/*" hidden>
+<section id="listView" class="stack" hidden>
+<input id="q" type="search" placeholder="Search name or label number" aria-label="Search">
+<div class="two"><select id="fType" aria-label="Filter by type"></select><select id="fShelf" aria-label="Filter by shelf"></select></div>
+
+<button id="soon" aria-pressed="false">Show only “use soon”</button>
+<button type="button" id="selBtn">☑ Select</button>
+<div id="selBar" class="row" hidden><button type="button" id="selAll">Select all shown</button><button type="button" id="selDel" disabled>Delete</button><button type="button" id="selCancel">Cancel</button></div>
+<div id="list"></div>
+</section>
+<section id="fzView" hidden><div id="cab"></div></section>
+<section id="labView" class="stack" hidden>
+<p style="margin:0">Save a sheet as a picture, then print it on US Letter at <b>100% size</b> (not “fit to page”). Test on plain paper first.</p>
+<label>Label sheet<select id="layout"><option value="q">20 per sheet, 1½ in squares (your Avery labels)</option><option value="s">30 per sheet, 1 × 2⅝ in (Avery 5160)</option><option value="l">10 per sheet, 2 × 4 in (Avery 5163)</option></select></label>
+<div id="adj" class="stack"><p class="sub" style="margin:0">These spacings are estimates. Print on plain paper with outlines on, hold it against a label sheet up to a window, then measure your sheet in inches and correct them.</p>
+<div class="two"><label>Top edge to first label<input id="mt" type="number" step="0.01" value="0.75"></label><label>Left edge to first label<input id="ml" type="number" step="0.01" value="0.5"></label><label>Gap between columns<input id="gx" type="number" step="0.01" value="0.5"></label><label>Gap between rows<input id="gy" type="number" step="0.01" value="0.5"></label></div>
+<label style="flex-direction:row;align-items:center;gap:8px"><input id="line" type="checkbox" checked style="width:auto;min-height:0">Show label outlines (turn off for the real labels)</label></div>
+<label>Start at number<input id="start" type="number" min="1" inputmode="numeric"></label>
+<button class="primary" id="save">Save label sheet</button>
+<canvas id="sheet" width="2550" height="3300" aria-label="Label sheet preview"></canvas>
+</section>
+</main>
+<dialog id="cam"><div class="stack"><h2 id="camT">Scan a label</h2>
+<video id="camV" playsinline muted style="width:100%;border-radius:12px;background:#000;max-height:55vh"></video>
+<div id="camMsg" class="sub" role="status">Starting the camera…</div>
+<div class="row"><button type="button" id="camMode"></button><button type="button" id="camClose">Done</button></div></div></dialog>
+<dialog id="dlg"><form id="form" class="stack">
+<h2 id="dTitle"></h2><div id="dInfo" class="sub"></div>
+<label>Serial number<input id="no" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Leave blank to number it for me"></label>
+<label>What is it?<input id="name" required maxlength="80"></label>
+<div class="two"><label>Type<select id="type"><option>Meat</option><option>Veggies</option><option>Leftovers</option><option>Other</option></select></label>
+<label>Shelf<select id="shelf"></select></label></div>
+<label>How much<input id="qty" maxlength="30" placeholder="2 lb, 3 bags"></label>
+<div class="two"><label>Date put in<input id="added" type="date" required></label><label>Use by (optional)<input id="useBy" type="date"></label></div>
+<div class="row"><button type="button" data-m="1">Use by +1 month</button><button type="button" data-m="3">+3</button><button type="button" data-m="6">+6</button></div>
+<div id="err" class="flag bad" role="alert" hidden></div>
+<div class="row"><button class="primary" id="ok">Save</button><button type="button" id="useOne" hidden>Used one</button><button type="button" id="useIt">Mark used</button><button type="button" id="del">Delete</button><button type="button" id="cancel">Close</button></div>
+</form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+const ZONES=["Shelf 1","Shelf 2","Shelf 3","Drawer 1","Drawer 2","Drawer 3","Drawer 4"],OLD={Top:"Shelf 1",Middle:"Shelf 2",Bottom:"Shelf 3"};
+const API="https://script.google.com/macros/s/AKfycbzrsYYzkAHLbb75YvWYtNFI2Eh59QD3fcZWWuVikMg4t37hOMtLAw3LB2wMt6ZBfJHQ/exec",BASE="https://wicki70.github.io/freezer/",$=id=>document.getElementById(id),LIMIT={Meat:120,Veggies:240,Leftovers:90,Other:180};
+let selecting=false,sel=new Set(),sortKey="days",sortDir=-1,db=null,dl=null,items={},ready=false,view="in",next=1,editing=null,pending=null;
+const pad=n=>"F-"+String(n).padStart(3,"0");
+const serial=i=>i.label||i.serial||"";
+const nextM=()=>Object.values(items).reduce((m,i)=>Math.max(m,+((i.serial||"").match(/^M-(\d+)$/)||[0,0])[1]),0)+1;
+const manual=n=>"M-"+String(n).padStart(3,"0");
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+const nice=s=>new Date(s+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+function flag(i){const t=ymd(new Date());if(i.useBy){const n=days(t,i.useBy);if(n<0)return["Past use-by","bad"];if(n<=14)return["Use soon",""];return null}return days(i.added,t)>=(LIMIT[i.type]||180)?["Use soon",""]:null}
+function note(m){$("note").textContent=m||"";$("note").hidden=!m}
+function options(el,all,list){const v=el.value;el.replaceChildren(new Option(all,""),...list.map(x=>new Option(x,x)));el.value=list.includes(v)?v:""}
+function render(){
+ const all=Object.values(items),inn=all.filter(i=>!i.usedAt),soon=inn.filter(flag).length;
+ if(ready)$("sum").textContent=inn.length+(inn.length===1?" item":" items")+" in the freezer, "+soon+" to use soon";
+ const shelves=[...new Set([...ZONES,...all.map(i=>i.shelf).filter(Boolean)])];
+ options($("fType"),"All types",Object.keys(LIMIT));options($("fShelf"),"All shelves",shelves);
+ cabinet(inn);
+ const q=$("q").value.trim().toLowerCase(),onlySoon=$("soon").getAttribute("aria-pressed")==="true";
+ const rows=(view==="used"?all.filter(i=>i.usedAt):inn).filter(i=>(!q||(i.name+" "+serial(i)).toLowerCase().includes(q))&&(!$("fType").value||i.type===$("fType").value)&&(!$("fShelf").value||i.shelf===$("fShelf").value)&&(!onlySoon||view==="used"||flag(i)));
+ const used=view==="used",today=ymd(new Date()),age=i=>Math.max(0,days(i.added,i.usedAt||today));
+ const spotName=i=>OLD[i.shelf]||i.shelf||"";
+ // without a use-by date, suggest one from the same age limit that raises "Use soon"
+ const eatBy=i=>i.useBy||ymd(new Date(Date.parse(i.added+"T12:00")+(LIMIT[i.type]||180)*864e5));
+ const cols=[["name","Item",i=>i.name.toLowerCase()],used?["end","Used",i=>i.usedAt]:["end","Eat by",eatBy],["days","Days in",age]];
+ const get=cols.find(c=>c[0]===sortKey)[2];
+ rows.sort((a,b)=>{const x=get(a),y=get(b);return (typeof x==="number"?x-y:x.localeCompare(y,undefined,{numeric:true}))*sortDir||a.name.localeCompare(b.name)});
+ const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+ const day=d=>d?new Date(d+"T12:00").toLocaleDateString(undefined,d.slice(0,4)===today.slice(0,4)?{month:"short",day:"numeric"}:{month:"numeric",day:"numeric",year:"2-digit"}):"–";
+ const table=document.createElement("table"),head=table.createTHead().insertRow(),body=table.createTBody();
+ if(selecting)head.insertCell().className="chk";
+ for(const [key,title] of cols){const th=document.createElement("th"),b=el("button",title+(key===sortKey?(sortDir>0?" ▲":" ▼"):""));b.type="button";th.setAttribute("aria-sort",key!==sortKey?"none":sortDir>0?"ascending":"descending");
+  b.onclick=()=>{sortDir=key===sortKey?-sortDir:key==="days"?-1:1;sortKey=key;render()};th.append(b);head.append(th)}
+ for(const i of rows){const tr=body.insertRow(),f=!used&&flag(i);if(f)tr.className=f[1]?"over":"hot";tr.onclick=()=>selecting?pick(i.id):open(i.id);
+  if(selecting){const c=tr.insertCell(),k=document.createElement("input");c.className="chk";k.type="checkbox";k.checked=sel.has(i.id);k.setAttribute("aria-label","Select "+i.name);k.onclick=e=>{e.stopPropagation();pick(i.id)};c.append(k);if(k.checked)tr.className+=" picked"}
+  const name=el("button",i.name,"nm");name.type="button";const t=tr.insertCell();t.append(name,el("small",[serial(i),spotName(i)].filter(Boolean).join(" · ")));if(f)t.append(el("span",f[0],"flag "+f[1]));
+  const end=tr.insertCell();if(used)end.textContent=day(i.usedAt);else if(i.useBy)end.textContent=day(i.useBy);else{end.textContent="about "+day(eatBy(i));end.className="guess"}
+  tr.insertCell().textContent=String(age(i))}
+ shown=rows.map(i=>i.id);selUI();
+ $("list").replaceChildren(...(rows.length?[table]:[]));
+ if(ready&&!rows.length)$("list").append(el("p",all.length?"Nothing matches here.":"Nothing in the list yet. Scan a label or add something without one.","sub"));
+}
+const STAPLES=[["Ground beef","Meat"],["Chicken","Meat"],["Pizza","Other"],["Veggies","Veggies"],["Ice cream","Other"],["Leftovers","Leftovers"]];
+let lastAdded=null,shown=[];
+function pick(id){sel.has(id)?sel.delete(id):sel.add(id);render()}
+function selUI(){
+ sel=new Set([...sel].filter(id=>items[id]&&shown.includes(id)));
+ $("selBtn").hidden=!(view==="in"||view==="used")||selecting;$("selBar").hidden=!selecting;
+ $("selDel").textContent=sel.size?"Delete "+sel.size:"Delete";$("selDel").disabled=!sel.size;
+ $("selAll").textContent=shown.length&&shown.every(id=>sel.has(id))?"Clear all":"Select all shown";
+}
+function selMode(on){selecting=on;sel=new Set();$("selDel").dataset.arm="";render()}
+$("selBtn").onclick=()=>selMode(true);$("selCancel").onclick=()=>selMode(false);
+$("selAll").onclick=()=>{const all=shown.length&&shown.every(id=>sel.has(id));shown.forEach(id=>all?sel.delete(id):sel.add(id));$("selDel").dataset.arm="";render()};
+$("selDel").onclick=async()=>{
+ if(!db){note("Saving isn't available here.");return}
+ if($("selDel").dataset.arm!==String(sel.size)){$("selDel").dataset.arm=String(sel.size);$("selDel").textContent="Tap again to delete "+sel.size;return}
+ const ids=[...sel];$("selDel").disabled=true;
+ const res=await Promise.allSettled(ids.map(id=>db.doc("items/"+id).delete()));
+ const bad=ids.filter((id,n)=>res[n].status==="rejected");
+ sel=new Set(bad);$("selDel").dataset.arm="";
+ if(bad.length)note(bad.length+" couldn't be deleted. They're still selected, so you can try again.");else{note("");selecting=false}
+ render();
+};
+function home(inn){
+ const due=inn.filter(flag).sort((a,b)=>(a.useBy||"9999").localeCompare(b.useBy||"9999")||a.added.localeCompare(b.added));
+ $("soonBox").hidden=!due.length;
+ $("soonList").replaceChildren(...due.slice(0,5).map(i=>{const b=document.createElement("button"),f=flag(i),n=Math.max(0,days(i.added,ymd(new Date())));b.type="button";b.className="due"+(f[1]?" over":"");b.textContent=i.name+(serial(i)?" ("+serial(i)+")":"")+" · "+(i.useBy?"use by "+nice(i.useBy):n+" days in");b.onclick=()=>open(i.id);return b}));
+ const count={};for(const i of Object.values(items))if(!i.id.startsWith("sample-"))(count[i.name]=count[i.name]||[i.type,0])[1]++;
+ const often=Object.entries(count).filter(e=>e[1][1]>1).sort((a,b)=>b[1][1]-a[1][1]).map(e=>[e[0],e[1][0]]);
+ const list=[...often,...STAPLES.filter(s=>!often.some(o=>o[0].toLowerCase()===s[0].toLowerCase()))].slice(0,6);
+ $("quick").replaceChildren(...list.map(([name,type])=>{const b=document.createElement("button");b.type="button";b.textContent="+ "+name;b.disabled=!ready;b.onclick=()=>quickAdd(b,name,type);return b}));
+}
+async function quickAdd(btn,name,type){
+ if(!db){note("Saving isn't available here.");return}btn.disabled=true;
+ const doc={name,type,shelf:"",qty:"",added:ymd(new Date()),useBy:"",label:null,serial:manual(nextM()),usedAt:""},id=doc.serial;
+ try{await db.doc("items/"+id).set(doc);lastAdded=id;$("qa").firstChild.textContent="Added "+name+" as "+doc.serial+".";$("qa").hidden=false;note("")}
+ catch(e){note("That didn't save. Try again.")}
+ btn.disabled=false;
+}
+function cabinet(inn){
+ home(inn);
+ const spot=i=>{const z=OLD[i.shelf]||i.shelf;return ZONES.includes(z)?z:""};
+ const zones=[...ZONES];if(inn.some(i=>!spot(i)))zones.push("");
+ $("cab").replaceChildren(...zones.map(z=>{
+  const here=inn.filter(i=>spot(i)===z).sort((a,b)=>a.added.localeCompare(b.added));
+  const box=document.createElement("div");box.className="zone"+(z.startsWith("Drawer")?" drawer":"");
+  const h=document.createElement("header"),t=document.createElement("span");t.textContent=(z||"No spot picked yet")+" ("+here.length+")";h.append(t);
+  if(z){const a=document.createElement("button");a.textContent="+ Add";a.setAttribute("aria-label","Add to "+z);a.disabled=!ready;a.onclick=()=>{open(null);$("shelf").value=z};h.append(a)}
+  const w=document.createElement("div");w.className="row";
+  w.append(...here.map(i=>{const b=document.createElement("button"),f=flag(i);b.textContent=(serial(i)?serial(i)+" · ":"")+i.name+(i.qty?" · "+i.qty:"")+(f?" · "+f[0]:"");if(f)b.className=f[1]?"over":"hot";b.onclick=()=>open(i.id);return b}));
+  box.append(h,w);return box}));
+}
+const byNo=n=>{const all=Object.values(items).filter(i=>serial(i).toUpperCase()===n);return all.find(i=>!i.usedAt)||all[0]};
+// returns the label and serial fields for the number box, or null if another item in the freezer has it
+function number(){
+ let n=$("no").value.trim().toUpperCase().replace(/^([FM])[ -]?(\d+)$/,(x,a,b)=>a+"-"+b.padStart(3,"0"));
+ if(!n)n=manual(nextM());
+ const other=Object.values(items).find(i=>i.id!==editing&&!i.usedAt&&serial(i).toUpperCase()===n);
+ if(other){fail(n+" is already on "+other.name+". Pick another number.");return null}
+ return /^F-\d+$/.test(n)?{label:n,serial:""}:{label:null,serial:n};
+}
+function open(id,label){
+ const i=id?items[id]:null;editing=i?id:null;pending=label||(i&&i.label)||null;
+ $("form").reset();$("err").hidden=true;
+ const extra=i&&i.shelf&&!ZONES.includes(i.shelf)?[i.shelf]:[];
+ $("shelf").replaceChildren(new Option("Not picked",""),...ZONES.concat(extra).map(z=>new Option(z)));
+ $("dTitle").textContent=(i?"Edit":"Add")+(pending?" "+pending:i&&i.serial?" "+i.serial:" item");
+ $("dInfo").textContent=i&&i.usedAt?"Marked used on "+nice(i.usedAt):"";
+ for(const k of ["name","type","shelf","qty","added","useBy"])if(i)$(k).value=i[k]||"";
+ if(!i)$("added").value=ymd(new Date());
+ $("no").value=i?serial(i):pending||"";
+ $("useIt").hidden=!i;$("useOne").hidden=!i||!!i.usedAt||!(parseInt(i.qty)>1);$("del").hidden=!i;$("useIt").textContent=i&&i.usedAt?"Put back":"Mark used";$("del").textContent="Delete";
+ if(!$("dlg").open)$("dlg").showModal();
+}
+async function write(fn){
+ if(!db){fail("Saving isn't available here. Open the page signed in to Claude.");return}
+ $("ok").disabled=true;
+ try{await fn();$("dlg").close()}catch(e){fail("That didn't save. Check your connection and that you have edit access, then try again.")}
+ $("ok").disabled=false;
+}
+function fail(m){$("err").textContent=m;$("err").hidden=false}
+const fields=()=>({name:$("name").value.trim(),type:$("type").value,shelf:$("shelf").value.trim(),qty:$("qty").value.trim(),added:$("added").value,useBy:$("useBy").value});
+$("form").onsubmit=e=>{e.preventDefault();const f=fields();if(!f.name){fail("Type what it is first.");return}
+ const no=number();if(!no)return;
+ write(async()=>{if(editing)await db.doc("items/"+editing).update({...f,...no});
+ else{await db.doc("items/"+(no.label||no.serial)).set({...f,...no,usedAt:""})}})};
+$("useIt").onclick=()=>{const no=number();if(no)write(()=>db.doc("items/"+editing).update({...fields(),...no,usedAt:items[editing].usedAt?"":ymd(new Date())}))};
+$("useOne").onclick=()=>write(()=>{const f=fields(),n=parseInt(f.qty);if(n>1)f.qty=f.qty.replace(/^\s*\d+/,n-1);else return db.doc("items/"+editing).update({...f,usedAt:ymd(new Date())});return db.doc("items/"+editing).update(f)});
+$("del").onclick=()=>{if($("del").textContent==="Delete"){$("del").textContent="Tap again to delete";return}write(()=>db.doc("items/"+editing).delete())};
+$("cancel").onclick=()=>$("dlg").close();
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{const d=new Date(($("added").value||ymd(new Date()))+"T12:00"),day=d.getDate();d.setMonth(d.getMonth()+ +b.dataset.m);if(d.getDate()!==day)d.setDate(0);$("useBy").value=ymd(d)});
+$("addBtn").onclick=()=>open(null);
+function route(){if(!ready)return;const m=location.hash.match(/^#([FM]-\d+)$/i);if(!m)return;const l=m[1].toUpperCase();const hit=byNo(l);open(hit?hit.id:null,l);history.replaceState(null,"",location.pathname+location.search)}
+addEventListener("hashchange",route);
+function tab(v){view=v;selecting=false;sel=new Set();
+ $("home").hidden=v!=="home";$("back").hidden=v==="home";$("listView").hidden=v!=="in"&&v!=="used";$("fzView").hidden=v!=="fz";$("labView").hidden=v!=="lab";
+ $("addBtn").hidden=v!=="in"&&v!=="fz";$("soon").hidden=v==="used";if(v==="lab")draw();else render();scrollTo(0,0)}
+$("tIn").onclick=()=>tab("in");$("tFz").onclick=()=>tab("fz");$("tUsed").onclick=()=>tab("used");$("tLab").onclick=()=>tab("lab");$("back").onclick=()=>tab("home");
+$("hq").onkeydown=e=>{if(e.key==="Enter")$("hq").blur()};
+$("hq").onchange=()=>{if(!$("hq").value.trim())return;$("q").value=$("hq").value;$("hq").value="";$("fType").value="";$("fShelf").value="";$("soon").setAttribute("aria-pressed","false");tab("in")};
+$("hAdd").onclick=()=>{if(ready)open(null);else note("Your list is still loading.")};
+function say(m){note(m);scrollTo(0,0)}
+$("undo").onclick=async()=>{if(!lastAdded)return;try{await db.doc("items/"+lastAdded).delete();lastAdded=null;$("qa").hidden=true}catch(e){note("Couldn't undo. Remove it from the list instead.")}};
+$("fix").onclick=()=>{if(lastAdded&&items[lastAdded])open(lastAdded)};
+// label scan from a photo
+$("hScan").onclick=()=>{if(typeof jsQR!=="function"){note("The label reader didn't load. Use your phone's camera app instead.");return}if(!ready){note("Your list is still loading.");return}$("qrPhoto").value="";$("qrPhoto").click()};
+$("qrPhoto").onchange=async()=>{const file=$("qrPhoto").files[0];if(!file)return;
+ try{const img=await createImageBitmap(file);let hit=null;
+  for(const max of [1000,600,1600,2400]){const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext("2d");x.drawImage(img,0,0,c.width,c.height);const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);if(r){hit=r;break}}
+  const m=hit&&codeOf(hit.data);
+  if(!m){note("Couldn't read a freezer label. Fill the frame with one code and try again.");return}
+  note("");const l=m,it=byNo(l);open(it?it.id:null,l)}
+ catch(x){note("That photo couldn't be opened. Try taking it again.")}};
+for(const id of ["q","fType","fShelf"])$(id).oninput=render;
+$("soon").onclick=()=>{$("soon").setAttribute("aria-pressed",$("soon").getAttribute("aria-pressed")!=="true");render()};
+function draw(){
+ const c=$("sheet").getContext("2d"),v=$("layout").value,s=v==="s",D=300;
+ $("adj").hidden=v!=="q";
+ if(v==="q"){square(c,D);return}
+ const L=s?{cols:3,rows:10,w:2.625,h:1,x:.1875,px:2.75,q:.86,f:.3}:{cols:2,rows:5,w:4,h:2,x:.156,px:4.1875,q:1.7,f:.55};
+ c.fillStyle="#fff";c.fillRect(0,0,2550,3300);let n=Math.max(1,parseInt($("start").value)||next);
+ if(typeof qrcode!=="function")return;
+ for(let r=0;r<L.rows;r++)for(let k=0;k<L.cols;k++,n++){
+  const x=(L.x+k*L.px)*D,y=(.5+r*L.h)*D,qr=qrcode(0,"M");qr.addData(BASE+"#"+pad(n));qr.make();
+  const m=qr.getModuleCount(),cell=Math.floor(L.q*D/(m+4)),size=cell*m,ox=Math.round(x+2*cell+10),oy=Math.round(y+(L.h*D-size)/2);
+  c.fillStyle="#000";for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(qr.isDark(i,j))c.fillRect(ox+j*cell,oy+i*cell,cell,cell);
+  const tx=ox+size+3*cell;c.font="700 "+L.f*D+"px sans-serif";c.textBaseline="alphabetic";c.fillText(pad(n),tx,y+L.h*D*.48,x+L.w*D-tx-12);
+  c.fillRect(tx,y+L.h*D*.78,x+L.w*D-tx-30,3);
+ }
+}
+function square(c,D){
+ c.fillStyle="#fff";c.fillRect(0,0,2550,3300);let n=Math.max(1,parseInt($("start").value)||next);
+ if(typeof qrcode!=="function")return;
+ const num=id=>parseFloat($(id).value)||0,S=1.5*D;
+ for(let r=0;r<5;r++)for(let k=0;k<4;k++,n++){
+  const x=(num("ml")+k*(1.5+num("gx")))*D,y=(num("mt")+r*(1.5+num("gy")))*D,qr=qrcode(0,"M");qr.addData(BASE+"#"+pad(n));qr.make();
+  const m=qr.getModuleCount(),cell=Math.floor(1.08*D/m),size=cell*m,ox=Math.round(x+(S-size)/2),oy=Math.round(y+.1*D);
+  c.fillStyle="#000";for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(qr.isDark(i,j))c.fillRect(ox+j*cell,oy+i*cell,cell,cell);
+  c.font="700 "+.2*D+"px sans-serif";c.textAlign="center";c.fillText(pad(n),x+S/2,y+1.4*D);c.textAlign="left";
+  if($("line").checked){c.strokeStyle="#999";c.lineWidth=2;c.strokeRect(x,y,S,S)}
+ }
+}
+for(const id of ["mt","ml","gx","gy"]){try{const v=localStorage.getItem("fz-"+id);if(v!==null)$(id).value=v}catch(e){}$(id).oninput=()=>{try{localStorage.setItem("fz-"+id,$(id).value)}catch(e){}draw()}}
+$("line").onchange=draw;
+$("layout").onchange=draw;$("start").oninput=draw;
+$("save").onclick=()=>{ const first=Math.max(1,parseInt($("start").value)||next),count={q:20,s:30,l:10}[$("layout").value];draw();
+ $("sheet").toBlob(async b=>{try{await dl.save({filename:"freezer-labels-"+pad(first)+".png",data:b})}catch(e){note("The sheet wasn't saved. Tap Save again to retry.");return}
+  note("Saved "+pad(first)+" to "+pad(first+count-1)+".");
+  if(db&&first+count>next){try{await db.doc("meta/labels").set({next:first+count});$("start").value=first+count;draw()}catch(e){note("Sheet saved, but the next label number didn't. Start your next sheet at "+(first+count)+".")}}},"image/png")};
+$("start").value=1;tab("home");
+const intro=$("intro");let timers=[];
+function closeIntro(){timers.forEach(clearTimeout);$("vid").pause();intro.classList.add("gone")}
+const vid=$("vid");let opened=false;
+function reveal(){if(opened||!intro.classList.contains("go"))return;opened=true;intro.classList.add("open");timers.push(setTimeout(closeIntro,800))}
+function still(){intro.classList.add("still");timers.push(setTimeout(reveal,900))}
+vid.ontimeupdate=()=>{if(vid.currentTime>3.9)reveal()};vid.onended=reveal;
+function playDoor(){
+ timers.forEach(clearTimeout);intro.classList.remove("go","open","still","gone");intro.style.display="";opened=false;vid.pause();try{vid.currentTime=0}catch(e){}void intro.offsetWidth;
+ const start=()=>{if(document.visibilityState!=="visible"||!innerHeight){timers=[setTimeout(start,200)];return}
+  let waited=700;const swing=()=>{if(!ready&&waited<2500){waited+=200;timers=[setTimeout(swing,200)];return}
+   intro.classList.add("go");const p=vid.play();if(p)p.catch(still);timers.push(setTimeout(()=>{if(!opened&&vid.currentTime<.1)still()},2500),setTimeout(reveal,6500))};
+  timers=[setTimeout(swing,700)]};
+ start();
+}
+intro.onclick=closeIntro;
+intro.addEventListener("transitionend",e=>{if(e.target===intro&&intro.classList.contains("gone"))intro.style.display="none"});
+$("replay").onclick=playDoor;
+$("qBtn").onclick=()=>{const o=$("qBox").hidden;$("qBox").hidden=!o;$("qBtn").setAttribute("aria-expanded",o)};
+if(/^#[FM]-\d+$/i.test(location.hash))intro.style.display="none",intro.classList.add("gone");else playDoor();
+
+// ---- camera scanner ----
+const codeOf=t=>{const m=String(t||"").trim().match(/(?:^|#)([FM]-\d+)$/i);return m?m[1].toUpperCase().replace(/^([FM]-)(\d+)$/,(x,p,n)=>p+n.padStart(3,"0")):null};
+let stream=null,camMode="open",camLast="",camAt=0,camRun=false;
+function camText(m,bad){$("camMsg").textContent=m;$("camMsg").style.color=bad?"var(--bad)":""}
+function camLabel(){$("camT").textContent=camMode==="remove"?"Scan to remove":"Scan a label";$("camMode").textContent=camMode==="remove"?"Switch to: open item":"Switch to: remove items"}
+async function camStart(mode){
+ if(typeof jsQR!=="function"){note("The label reader didn't load. Check your connection and reload.");return}
+ if(!ready){note("Your list is still loading.");return}
+ camMode=mode;camLast="";camLabel();camText("Starting the camera…");$("cam").showModal();
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  const v=$("camV");v.srcObject=stream;await v.play();camText(camMode==="remove"?"Point at a label to mark it used.":"Point at a label.");camRun=true;camLoop()}
+ catch(e){camText("The camera isn't available. Allow camera access for this page, or use Label from a photo.",true)}
+}
+function camStop(){camRun=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("camV").srcObject=null}
+function camLoop(){
+ if(!camRun)return;const v=$("camV");
+ if(v.readyState>=2&&v.videoWidth){const k=Math.min(1,640/v.videoWidth),c=camLoop.c||(camLoop.c=document.createElement("canvas"));c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
+  const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,c.width,c.height);
+  const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:"attemptBoth"});
+  const code=r&&codeOf(r.data);if(code&&(code!==camLast||Date.now()-camAt>3500)){camLast=code;camAt=Date.now();camHit(code);}}
+ setTimeout(()=>requestAnimationFrame(camLoop),120)}
+async function camHit(l){
+ const it=byNo(l);
+ if(camMode==="open"){camStop();$("cam").close();open(it?it.id:null,l);return}
+ if(!it||it.usedAt){camText(l+(it?" was already used.":" isn't in the freezer."),true);return}
+ try{await db.doc("items/"+it.id).update({usedAt:ymd(new Date())});camText("✓ Removed "+it.name+" ("+l+"). Scan the next one.")}
+ catch(e){camText("Couldn't save "+l+". Try again.",true);camLast=""}
+}
+$("hCam").onclick=()=>camStart("open");$("hRem").onclick=()=>camStart("remove");
+$("camMode").onclick=()=>{camMode=camMode==="remove"?"open":"remove";camLast="";camLabel();camText(camMode==="remove"?"Point at a label to mark it used.":"Point at a label.")};
+$("camClose").onclick=()=>{camStop();$("cam").close()};
+$("cam").addEventListener("cancel",camStop);
+
+// ---- storage: Google Sheet through the Apps Script web app ----
+function makeDb(){
+ let cache={},subs=[],lab=[],nextN=1,busy=0,firstDone=false;
+ const rowOf=(id,d)=>({serial:d.label||d.serial||id,name:d.name||"",type:d.type||"",shelf:d.shelf||"",qty:String(d.qty||""),added:d.added||"",useBy:d.useBy||"",usedAt:d.usedAt||""});
+ const fromRow=r=>{const f=/^F-\d+$/.test(r.serial);return[r.serial,{name:r.name,type:r.type,shelf:r.shelf,qty:r.qty,added:r.added,useBy:r.useBy,usedAt:r.usedAt,label:f?r.serial:null,serial:f?"":r.serial}]};
+ const emit=()=>{const docs=Object.entries(cache).map(([id,d])=>({id,data:()=>({...d})}));subs.forEach(f=>f({docs,metadata:{fromCache:false}}))};
+ const post=async b=>{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(b)});const j=await r.json();if(!j.ok)throw new Error(j.error||"save failed");return j};
+ async function pull(){if(busy)return;const r=await fetch(API+"?t="+Date.now());const j=await r.json();if(!j.ok||busy)return;
+  cache={};j.items.forEach(x=>{const[id,d]=fromRow(x);cache[id]=d});nextN=j.next||1;emit();lab.forEach(f=>f({exists:true,data:()=>({next:nextN})}));firstDone=true}
+ async function guard(fn){busy++;try{return await fn()}finally{busy--;pull().catch(()=>{})}}
+ const ref=path=>{const[kind,id]=path.split("/");
+  if(kind==="meta")return{onSnapshot(f){lab.push(f);if(firstDone)f({exists:true,data:()=>({next:nextN})})},set:d=>guard(async()=>{await post({action:"setNext",next:d.next});nextN=d.next})};
+  return{
+   get:async()=>({exists:!!cache[id],data:()=>cache[id]}),
+   set:d=>guard(async()=>{await post({action:"upsert",match:"",row:rowOf(id,d)});cache[id]={...d};emit()}),
+   update:p=>guard(async()=>{const old=cache[id]||{},d={...old,...p},nid=d.label||d.serial||id;await post({action:"upsert",match:id,row:rowOf(nid,d)});if(nid!==id)delete cache[id];cache[nid]=d;emit()}),
+   delete:()=>guard(async()=>{await post({action:"delete",serial:id});delete cache[id];emit()})}};
+ return{doc:ref,collection:()=>({onSnapshot(f,err){subs.push(f);const go=()=>pull().catch(e=>{if(!firstDone)err&&err(e)});go();setInterval(()=>{if(document.visibilityState==="visible")go()},20000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")go()})}})}
+}
+dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
+(async()=>{
+ if(API.startsWith("__")){$("sum").textContent="";note("This page isn't connected to your Google Sheet yet.");return}
+ db=makeDb();
+ db.collection("items").onSnapshot(s=>{items={};s.docs.forEach(d=>items[d.id]={...d.data(),id:d.id});
+  const first=!ready;ready=true;$("addBtn").disabled=false;note("");render();if(first)route()},()=>note("Couldn't load the list. Check your connection and reload."));
+ db.doc("meta/labels").onSnapshot(s=>{if(s.exists){next=s.data().next;$("start").value=next;if(view==="lab")draw()}});
+})();
+</script></body></html>
