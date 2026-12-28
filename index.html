@@ -118,7 +118,7 @@ td .flag{font-size:11px;padding:0 6px}
 <dialog id="cam"><div class="stack"><h2 id="camT">Scan to add</h2>
 <video id="camV" playsinline muted style="width:100%;border-radius:12px;background:#000;max-height:55vh"></video>
 <div id="camMsg" class="sub" role="status">Starting the camera…</div>
-<div class="row"><button type="button" id="camSkip" hidden>Skip ›</button><button type="button" id="camMode"></button><button type="button" id="camClose">Done</button></div></div></dialog>
+<div class="row"><button type="button" id="camManual" hidden>✍️ Type it in myself</button><button type="button" id="camSkip" hidden>Skip ›</button><button type="button" id="camMode"></button><button type="button" id="camClose">Done</button></div></div></dialog>
 <dialog id="dlg"><form id="form" class="stack">
 <h2 id="dTitle"></h2><div id="dInfo" class="sub"></div>
 <div><div class="sub" style="margin-bottom:4px">Which freezer is it going in?</div><input type="hidden" id="freezer" value="Upstairs"><div class="row" id="fzPick" role="group" aria-label="Which freezer"><button type="button" data-p="Upstairs" style="flex:1;min-height:48px;font-size:1.05em">⬆️ Upstairs</button><button type="button" data-p="Downstairs" style="flex:1;min-height:48px;font-size:1.05em">⬇️ Downstairs</button></div></div>
@@ -404,7 +404,7 @@ if(/^#[FM]-\d+$/i.test(location.hash))intro.style.display="none",intro.classList
 const codeOf=t=>{const m=String(t||"").trim().match(/(?:^|#)([FM]-\d+)$/i);return m?m[1].toUpperCase().replace(/^([FM]-)(\d+)$/,(x,p,n)=>p==="F-"?p+parseInt(n,10):p+n.padStart(3,"0")):null};
 let stream=null,camMode="open",camLast="",camAt=0,camRun=false;
 function camText(m,bad){$("camMsg").textContent=m;$("camMsg").style.color=bad?"var(--bad)":""}
-function camLabel(){$("camMode").hidden=camMode==="code"||camMode==="fast";$("camSkip").hidden=!(camMode==="fast"&&fast.step!=="label");$("camT").textContent=camMode==="fast"?"Fast add · step "+({label:1,code:2,date:3})[fast.step]+" of 3":camMode==="remove"?"Scan to remove":camMode==="code"?"Scan package barcode":"Scan to add";$("camMode").textContent=camMode==="remove"?"Switch to: scan to add":"Switch to: remove items"}
+function camLabel(){$("camMode").hidden=camMode==="code"||camMode==="fast";$("camSkip").hidden=$("camManual").hidden=!(camMode==="fast"&&fast.step!=="label");$("camT").textContent=camMode==="fast"?"Fast add · step "+({label:1,code:2,date:3})[fast.step]+" of 3":camMode==="remove"?"Scan to remove":camMode==="code"?"Scan package barcode":"Scan to add";$("camMode").textContent=camMode==="remove"?"Switch to: scan to add":"Switch to: remove items"}
 async function camStart(mode){
  if(mode==="fast")fast={step:"label",label:null,code:null,lookup:null,seen:null};
  if(mode!=="code"&&typeof jsQR!=="function"){note("The label reader didn't load. Check your connection and reload.");return}
@@ -518,14 +518,16 @@ function parseBest(text,now){
  for(const r of t.matchAll(/([A-Z]{3,9})[ ,.\-\/]*(20\d\d)(?!\d)/g)){const mo=MONTHS[r[1].slice(0,3)];if(mo)push(r.index,eom(r[2],mo))}
  for(const r of t.matchAll(/(?<!\d)(\d{1,2})[-\/](20\d\d)(?!\d)/g))push(r.index,eom(r[2],r[1]));
  out.sort((a,b)=>a[0]-b[0]);return out.length?out[0][1]:null}
-async function fastFinish(date){
+async function fastFinish(date,manual){
  const s=fast;camStop();$("cam").close();let p=null;
  if(s.lookup&&!byNo(s.label)){note("Looking up barcode "+s.code+"…");p=await s.lookup;note("")}
  const it=byNo(s.label);open(it?it.id:null,s.label);
  if(!it){if(p&&(p.product_name||p.brands))applyProduct(p,"Filled in from barcode "+s.code+".");else if(s.code)$("dInfo").textContent="Barcode "+s.code+" wasn't found. Type what it is."}
  if(date){$("useBy").value=date;$("dInfo").textContent=($("dInfo").textContent+" Best-by read as "+nice(date)+".").trim()}
- else if(!it)$("dInfo").textContent=($("dInfo").textContent+" No best-by date read.").trim();
+ else if(!it&&!manual)$("dInfo").textContent=($("dInfo").textContent+" No best-by date read.").trim();
+ if(manual&&!it&&!$("name").value)setTimeout(()=>$("name").focus(),150);
 }
+$("camManual").onclick=()=>{if(fast.step!=="label")fastFinish(null,true)};
 $("camSkip").onclick=()=>{if(fast.step==="code")fastStep("date");else if(fast.step==="date")fastFinish(null)};
 function camLoop(){
  if(!camRun)return;const v=$("camV");
