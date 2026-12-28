@@ -47,8 +47,8 @@ canvas{width:100%;height:auto;background:#fff;border:1px solid var(--line)}
 .zone button{color:#12232e;background:#fff;border-color:#b5ccd8;min-height:36px;padding:5px 10px;font-size:14px;max-width:100%;overflow-wrap:anywhere}
 .zone button.hot{background:#fff0d6;border-color:#c98a2b}.zone button.over{background:#fde4e6;border-color:#a8242f}
 #home{display:grid;grid-template-columns:1fr 1fr;gap:10px;grid-auto-flow:row dense}#home .panel{grid-column:1/-1}#home button.go{background:#1f8a4c;border-color:#1f8a4c;color:#fff}#home button.stop{background:#c62f3a;border-color:#c62f3a;color:#fff}
-#home button{min-height:52px;font:600 18px var(--display);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-#home button span{font-size:22px}#home input{grid-column:1/-1}#home button.wide{min-height:52px}
+#home>button{height:72px}#home button{min-height:52px;font:600 18px var(--display);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#home button span{font-size:24px;line-height:1}#home input{grid-column:1/-1}#home button.wide{min-height:52px}
 #revList .two{grid-template-columns:auto 1fr;align-items:center}#revList input[type=checkbox]{width:24px;min-height:24px}
 #list{overflow-x:auto}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
@@ -62,7 +62,7 @@ td .flag{font-size:11px;padding:0 6px}
 #home .panel button{min-height:40px;font:400 15px var(--body);flex-direction:row;justify-content:flex-start;gap:6px}
 #home button.due{border-left:5px solid var(--warn);text-align:left}#home button.due.over{border-left-color:var(--bad)}
 #qa{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-#home button#replay{grid-column:1/-1;justify-self:center;min-height:32px;padding:4px 12px;font:400 13px var(--body);color:var(--mute)}
+#home button#replay{height:auto;grid-column:1/-1;justify-self:center;min-height:32px;padding:4px 12px;font:400 13px var(--body);color:var(--mute)}
 </style></head><body>
 <div id="intro" aria-hidden="true"><div class="skip">Tap anywhere to skip</div><div class="stage"><video id="vid" src="door2.mp4" poster="closed.jpg" muted playsinline preload="auto"></video><img src="open.jpg" alt=""></div></div></div>
 <main>
@@ -75,10 +75,10 @@ td .flag{font-size:11px;padding:0 6px}
 <section id="home">
 <input id="hq" type="search" placeholder="Search what's in the freezer" aria-label="Search the freezer">
 <div id="soonBox" class="panel" hidden><h2>Use soon</h2><div id="soonList" class="stack"></div></div>
-<button type="button" id="hFast" class="wide go">⚡ Fast add</button>
-<button type="button" id="hCam" class="wide go">📷 Scan to add</button>
-<button type="button" id="hRem" class="wide stop">➖ Scan to remove</button>
-<button type="button" id="hChk" class="wide"><span>✅</span> Inventory check</button>
+<button type="button" id="hFast" class="go"><span>⚡</span>Fast add</button>
+<button type="button" id="hCam" class="go"><span>📷</span>Scan to add</button>
+<button type="button" id="hRem" class="stop"><span>➖</span>Scan to remove</button>
+<button type="button" id="hChk"><span>✅</span>Inventory check</button>
 <button type="button" id="qBtn" aria-expanded="false" aria-controls="quick"><span>⚡</span>Quick add</button>
 <div class="panel" id="qBox" hidden><div id="quick" class="row"></div><p id="qa" role="status" hidden><span></span> <button type="button" id="undo">Undo</button> <button type="button" id="fix">Edit</button></p></div>
 <button type="button" id="hScan" hidden style="display:none"><span>🔳</span>Label from a photo</button>
