@@ -103,6 +103,7 @@ td .flag{font-size:11px;padding:0 6px}
 <div id="adj" class="stack"><p class="sub" style="margin:0">These spacings are estimates. Print on plain paper with outlines on, hold it against a label sheet up to a window, then measure your sheet in inches and correct them.</p>
 <div class="two"><label>Top edge to first label<input id="mt" type="number" step="0.01" value="0.75"></label><label>Left edge to first label<input id="ml" type="number" step="0.01" value="0.5"></label><label>Gap between columns<input id="gx" type="number" step="0.01" value="0.5"></label><label>Gap between rows<input id="gy" type="number" step="0.01" value="0.5"></label></div>
 <label style="flex-direction:row;align-items:center;gap:8px"><input id="line" type="checkbox" checked style="width:auto;min-height:0">Show label outlines (turn off for the real labels)</label></div>
+<label>Picture in the middle<select id="pet"><option value="🐱">Cat</option><option value="mix">Mixed animals</option><option value="🐶">Dog</option><option value="🐧">Penguin</option><option value="🦊">Fox</option><option value="🐸">Frog</option><option value="🐙">Octopus</option><option value="none">None</option></select></label>
 <label>Start at number<input id="start" type="number" min="1" inputmode="numeric"></label>
 <button class="primary" id="save">Save label sheet</button>
 <canvas id="sheet" width="2550" height="3300" aria-label="Label sheet preview"></canvas>
@@ -283,6 +284,14 @@ $("qrPhoto").onchange=async()=>{const file=$("qrPhoto").files[0];if(!file)return
  catch(x){note("That photo couldn't be opened. Try taking it again.")}};
 for(const id of ["q","fType","fShelf"])$(id).oninput=render;
 $("soon").onclick=()=>{$("soon").setAttribute("aria-pressed",$("soon").getAttribute("aria-pressed")!=="true");render()};
+const PETS=["🐱","🐶","🐧","🦊","🐸","🐙","🐼","🦉","🐢","🐰"];
+const ecl=()=>$("pet").value==="none"?"M":"H";
+function pet(c,ox,oy,size,n){
+ const v=$("pet").value;if(v==="none")return;
+ const e=v==="mix"?PETS[n%PETS.length]:v,r=size*.15,cx=ox+size/2,cy=oy+size/2;
+ c.save();c.fillStyle="#fff";c.beginPath();c.arc(cx,cy,r,0,7);c.fill();
+ c.font=Math.round(r*1.5)+"px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(e,cx,cy+r*.06);c.restore();
+}
 function draw(){
  const c=$("sheet").getContext("2d"),v=$("layout").value,s=v==="s",D=300;
  $("adj").hidden=v!=="q";
@@ -291,9 +300,9 @@ function draw(){
  c.fillStyle="#fff";c.fillRect(0,0,2550,3300);let n=Math.max(1,parseInt($("start").value)||next);
  if(typeof qrcode!=="function")return;
  for(let r=0;r<L.rows;r++)for(let k=0;k<L.cols;k++,n++){
-  const x=(L.x+k*L.px)*D,y=(.5+r*L.h)*D,qr=qrcode(0,"M");qr.addData(BASE+"#"+pad(n));qr.make();
+  const x=(L.x+k*L.px)*D,y=(.5+r*L.h)*D,qr=qrcode(0,ecl());qr.addData(BASE+"#"+pad(n));qr.make();
   const m=qr.getModuleCount(),cell=Math.floor(L.q*D/(m+4)),size=cell*m,ox=Math.round(x+2*cell+10),oy=Math.round(y+(L.h*D-size)/2);
-  c.fillStyle="#000";for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(qr.isDark(i,j))c.fillRect(ox+j*cell,oy+i*cell,cell,cell);
+  c.fillStyle="#000";for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(qr.isDark(i,j))c.fillRect(ox+j*cell,oy+i*cell,cell,cell);pet(c,ox,oy,size,n);
   const tx=ox+size+3*cell;c.font="700 "+L.f*D+"px sans-serif";c.textBaseline="alphabetic";c.fillText(pad(n),tx,y+L.h*D*.48,x+L.w*D-tx-12);
   c.fillRect(tx,y+L.h*D*.78,x+L.w*D-tx-30,3);
  }
@@ -303,16 +312,16 @@ function square(c,D){
  if(typeof qrcode!=="function")return;
  const num=id=>parseFloat($(id).value)||0,S=1.5*D;
  for(let r=0;r<5;r++)for(let k=0;k<4;k++,n++){
-  const x=(num("ml")+k*(1.5+num("gx")))*D,y=(num("mt")+r*(1.5+num("gy")))*D,qr=qrcode(0,"M");qr.addData(BASE+"#"+pad(n));qr.make();
+  const x=(num("ml")+k*(1.5+num("gx")))*D,y=(num("mt")+r*(1.5+num("gy")))*D,qr=qrcode(0,ecl());qr.addData(BASE+"#"+pad(n));qr.make();
   const m=qr.getModuleCount(),cell=Math.floor(1.08*D/m),size=cell*m,ox=Math.round(x+(S-size)/2),oy=Math.round(y+.1*D);
-  c.fillStyle="#000";for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(qr.isDark(i,j))c.fillRect(ox+j*cell,oy+i*cell,cell,cell);
+  c.fillStyle="#000";for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(qr.isDark(i,j))c.fillRect(ox+j*cell,oy+i*cell,cell,cell);pet(c,ox,oy,size,n);
   c.font="700 "+.2*D+"px sans-serif";c.textAlign="center";c.fillText(pad(n),x+S/2,y+1.4*D);c.textAlign="left";
   if($("line").checked){c.strokeStyle="#999";c.lineWidth=2;c.strokeRect(x,y,S,S)}
  }
 }
 for(const id of ["mt","ml","gx","gy"]){try{const v=localStorage.getItem("fz-"+id);if(v!==null)$(id).value=v}catch(e){}$(id).oninput=()=>{try{localStorage.setItem("fz-"+id,$(id).value)}catch(e){}draw()}}
 $("line").onchange=draw;
-$("layout").onchange=draw;$("start").oninput=draw;
+$("layout").onchange=draw;$("pet").onchange=draw;$("start").oninput=draw;
 $("save").onclick=()=>{ const first=Math.max(1,parseInt($("start").value)||next),count={q:20,s:30,l:10}[$("layout").value];draw();
  $("sheet").toBlob(async b=>{try{await dl.save({filename:"freezer-labels-"+pad(first)+".png",data:b})}catch(e){note("The sheet wasn't saved. Tap Save again to retry.");return}
   note("Saved "+pad(first)+" to "+pad(first+count-1)+".");
