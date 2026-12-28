@@ -180,7 +180,8 @@ function render(){
  const spotName=i=>[F==="All"?fzOf(i):"",OLD[i.shelf]||i.shelf||""].filter(Boolean).join(" · ");
  // without a use-by date, suggest one from the same age limit that raises "Use soon"
  const eatBy=i=>i.useBy||ymd(new Date(Date.parse(i.added+"T12:00")+(LIMIT[i.type]||180)*864e5));
- const cols=[["name","Item",i=>i.name.toLowerCase()],used?["end","Used",i=>i.usedAt]:["end","Eat by",eatBy],["days","Days in",age]];
+ const idKey=i=>{const m=/^([FM])-(\d+)$/i.exec(serial(i));return m?(m[1].toUpperCase()==="F"?0:1e7)+ +m[2]:2e7};
+ const cols=[["id","Label",idKey],["name","Item",i=>i.name.toLowerCase()],used?["end","Used",i=>i.usedAt]:["end","Eat by",eatBy],["days","Days in",age]];
  const get=cols.find(c=>c[0]===sortKey)[2];
  rows.sort((a,b)=>{const x=get(a),y=get(b);return (typeof x==="number"?x-y:x.localeCompare(y,undefined,{numeric:true}))*sortDir||a.name.localeCompare(b.name)});
  const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
@@ -191,7 +192,7 @@ function render(){
   b.onclick=()=>{sortDir=key===sortKey?-sortDir:key==="days"?-1:1;sortKey=key;render()};th.append(b);head.append(th)}
  for(const i of rows){const tr=body.insertRow(),f=!used&&flag(i);if(f)tr.className=f[1]?"over":"hot";tr.onclick=()=>selecting?pick(i.id):open(i.id);
   if(selecting){const c=tr.insertCell(),k=document.createElement("input");c.className="chk";k.type="checkbox";k.checked=sel.has(i.id);k.setAttribute("aria-label","Select "+i.name);k.onclick=e=>{e.stopPropagation();pick(i.id)};c.append(k);if(k.checked)tr.className+=" picked"}
-  const name=el("button",i.name,"nm");name.type="button";const t=tr.insertCell();t.append(name,el("small",[serial(i),spotName(i)].filter(Boolean).join(" · ")));if(f)t.append(el("span",f[0],"flag "+f[1]));
+  const name=el("button",i.name,"nm");name.type="button";const idc=tr.insertCell();idc.textContent=serial(i)||"–";idc.style.whiteSpace="nowrap";idc.style.fontWeight="600";const t=tr.insertCell();t.append(name,el("small",spotName(i)));if(f)t.append(el("span",f[0],"flag "+f[1]));
   const end=tr.insertCell();if(used)end.textContent=day(i.usedAt);else if(i.useBy)end.textContent=day(i.useBy);else{end.textContent="about "+day(eatBy(i));end.className="guess"}
   tr.insertCell().textContent=String(age(i))}
  shown=rows.map(i=>i.id);selUI();
