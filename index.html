@@ -609,6 +609,14 @@ $("camClose").onclick=()=>{const c=camMode==="check";camStop();$("cam").close();
 $("cam").addEventListener("cancel",()=>{const c=camMode==="check";camStop();if(c)setTimeout(chkOpen,50)});
 
 // ---- storage: Google Sheet through the Apps Script web app ----
+// save notifications (a popover sits above open dialogs too)
+const toastEl=document.createElement("div");toastEl.setAttribute("role","status");toastEl.setAttribute("aria-live","polite");toastEl.setAttribute("popover","manual");
+toastEl.style.cssText="position:fixed;inset:auto 12px 18px 12px;margin:0 auto;width:fit-content;max-width:min(92vw,520px);border:0;border-radius:12px;padding:12px 16px;font:600 15px/1.35 system-ui,sans-serif;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.35);text-align:center";
+document.body.append(toastEl);let toastT=0;
+function toast(msg,kind,ms){clearTimeout(toastT);toastEl.textContent=msg;toastEl.style.background=kind==="bad"?"#b3261e":kind==="ok"?"#1b7f3b":"#35546b";
+ try{toastEl.hidePopover&&toastEl.hidePopover();toastEl.showPopover&&toastEl.showPopover()}catch(e){}
+ if(ms)toastT=setTimeout(()=>{try{toastEl.hidePopover&&toastEl.hidePopover()}catch(e){}},ms)}
+toastEl.onclick=()=>{clearTimeout(toastT);try{toastEl.hidePopover&&toastEl.hidePopover()}catch(e){}};
 function makeDb(){
  let cache={},subs=[],lab=[],nextN=1,busy=0,firstDone=false;
  const rowOf=(id,d)=>({serial:d.label||d.serial||id,name:d.name||"",type:d.type||"",shelf:d.shelf||"",freezer:d.freezer||"",qty:String(d.qty||""),added:d.added||"",useBy:d.useBy||"",usedAt:d.usedAt||""});
@@ -623,14 +631,16 @@ function makeDb(){
  async function guard(fn){busy++;try{return await fn()}finally{busy--;pull().catch(()=>{})}}
  let q=Promise.resolve();
  // save on screen at once, send to the Sheet in the background; undo and warn if the Sheet refuses
- const bg=(apply,revert,send)=>{busy++;apply();emit();const p=q.then(send);let bad="";q=p.catch(()=>{});p.catch(e=>{bad=(e&&e.message)||"That didn't save. Check your connection and try again.";revert();emit();note(bad)}).finally(()=>{busy--;pull().catch(()=>{}).then(()=>{if(bad)note(bad)})});return Promise.resolve()};
+ let pend=0;
+ const bg=(what,apply,revert,send)=>{busy++;pend++;apply();emit();toast(pend>1?"Saving "+pend+" changes…":"Saving…","");const p=q.then(send);let bad="";q=p.catch(()=>{});
+  p.then(()=>{pend--;if(!bad&&pend===0)toast("✓ Saved"+(what?" "+what:""),"ok",2200)}).catch(e=>{pend--;bad=(e&&e.message)||"Check your connection and try again.";revert();emit();note(bad);toast("⚠️ "+(what?what+" ":"")+"didn't save. "+bad+" (tap to dismiss)","bad",12000)}).finally(()=>{busy--;pull().catch(()=>{}).then(()=>{if(bad)note(bad)})});return Promise.resolve()};
  const ref=path=>{const[kind,id]=path.split("/");
-  if(kind==="meta")return{onSnapshot(f){lab.push(f);if(firstDone)f({exists:true,data:()=>({next:nextN})})},set:d=>{const o=nextN;return bg(()=>{nextN=d.next},()=>{nextN=o},()=>post({action:"setNext",next:d.next}))}};
+  if(kind==="meta")return{onSnapshot(f){lab.push(f);if(firstDone)f({exists:true,data:()=>({next:nextN})})},set:d=>{const o=nextN;return bg("",()=>{nextN=d.next},()=>{nextN=o},()=>post({action:"setNext",next:d.next}))}};
   return{
    get:async()=>({exists:!!cache[id],data:()=>cache[id]}),
-   set:d=>{const pv=cache[id];return bg(()=>{cache[id]={...d}},()=>{pv?cache[id]=pv:delete cache[id]},()=>post({action:"upsert",match:"",row:rowOf(id,d)}))},
-   update:p=>{const old=cache[id]||{},d={...old,...p},nid=d.label||d.serial||id;return bg(()=>{if(nid!==id)delete cache[id];cache[nid]=d},()=>{delete cache[nid];if(cache[id]===undefined&&old&&Object.keys(old).length)cache[id]=old},()=>post({action:"upsert",match:id,row:rowOf(nid,d)}))},
-   delete:()=>{const pv=cache[id];return bg(()=>{delete cache[id]},()=>{if(pv)cache[id]=pv},()=>post({action:"delete",serial:id}))}}};
+   set:d=>{const pv=cache[id];return bg(d.name||id,()=>{cache[id]={...d}},()=>{pv?cache[id]=pv:delete cache[id]},()=>post({action:"upsert",match:"",row:rowOf(id,d)}))},
+   update:p=>{const old=cache[id]||{},d={...old,...p},nid=d.label||d.serial||id;return bg(d.name||old.name||id,()=>{if(nid!==id)delete cache[id];cache[nid]=d},()=>{delete cache[nid];if(cache[id]===undefined&&old&&Object.keys(old).length)cache[id]=old},()=>post({action:"upsert",match:id,row:rowOf(nid,d)}))},
+   delete:()=>{const pv=cache[id];return bg((pv&&pv.name||id)+" (removed)",()=>{delete cache[id]},()=>{if(pv)cache[id]=pv},()=>post({action:"delete",serial:id}))}}};
  return{doc:ref,collection:()=>({onSnapshot(f,err){subs.push(f);const go=()=>pull().catch(e=>{if(!firstDone)err&&err(e)});go();setInterval(()=>{if(document.visibilityState==="visible")go()},20000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")go()})}})}
 }
 dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
