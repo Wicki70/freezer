@@ -347,16 +347,28 @@ async function camStart(mode){
  if(typeof jsQR!=="function"){note("The label reader didn't load. Check your connection and reload.");return}
  if(!ready){note("Your list is still loading.");return}
  camMode=mode;camLast="";camLabel();camText("Starting the camera…");$("cam").showModal();
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
+  try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
   const v=$("camV");v.srcObject=stream;await v.play();camText(camMode==="remove"?"Point at a label to mark it used.":"Point at a freezer label or the barcode on the package.");camRun=true;camLoop()}
  catch(e){camText("The camera isn't available. Allow camera access for this page, or use Label from a photo.",true)}
 }
 function camStop(){camRun=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("camV").srcObject=null}
-let bd=null;
-async function camBar(v){
- if(camMode!=="open"||!("BarcodeDetector" in window))return;
- try{bd=bd||new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e"]});const r=await bd.detect(v);
-  if(r.length&&camRun&&camMode==="open"){const c=r[0].rawValue;if(c!==camLast||Date.now()-camAt>3500){camLast=c;camAt=Date.now();camProduct(c)}}}catch(e){}
+let bd=null,busy=false;
+const native="BarcodeDetector" in window;
+async function camScan(v){
+ let hit=null;
+ if(native){
+  try{bd=bd||new BarcodeDetector({formats:["qr_code","ean_13","ean_8","upc_a","upc_e"]});
+   for(const r of await bd.detect(v)){if(r.format==="qr_code"){const c=codeOf(r.rawValue);if(c){hit={q:c};break}}else if(camMode==="open"){hit={p:r.rawValue};break}}}catch(e){}
+ }
+ if(!hit&&typeof jsQR==="function"){
+  const k=Math.min(1,960/v.videoWidth),c=camLoop.c||(camLoop.c=document.createElement("canvas"));c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
+  const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,c.width,c.height);
+  const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:"dontInvert"});const q=r&&codeOf(r.data);if(q)hit={q};
+ }
+ if(!hit||!camRun)return;
+ const key=hit.q||hit.p;if(key===camLast&&Date.now()-camAt<3500)return;
+ camLast=key;camAt=Date.now();if(hit.q)camHit(hit.q);else camProduct(hit.p);
 }
 async function camProduct(code){
  camStop();$("cam").close();note("Looking up barcode "+code+"…");
@@ -373,12 +385,9 @@ async function camProduct(code){
  else $("dInfo").textContent="Barcode "+code+" wasn't found. Type what it is."
 }
 function camLoop(){
- if(!camRun)return;const v=$("camV");if(v.readyState>=2)camBar(v);
- if(v.readyState>=2&&v.videoWidth){const k=Math.min(1,640/v.videoWidth),c=camLoop.c||(camLoop.c=document.createElement("canvas"));c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
-  const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,c.width,c.height);
-  const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:"attemptBoth"});
-  const code=r&&codeOf(r.data);if(code&&(code!==camLast||Date.now()-camAt>3500)){camLast=code;camAt=Date.now();camHit(code);}}
- setTimeout(()=>requestAnimationFrame(camLoop),120)}
+ if(!camRun)return;const v=$("camV");
+ if(!busy&&v.readyState>=2&&v.videoWidth){busy=true;camScan(v).catch(()=>{}).finally(()=>{busy=false})}
+ requestAnimationFrame(camLoop)}
 async function camHit(l){
  const it=byNo(l);
  if(camMode==="open"){camStop();$("cam").close();open(it?it.id:null,l);return}
