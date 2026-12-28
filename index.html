@@ -277,7 +277,7 @@ async function write(fn){
  if(!db){fail("Saving isn't available here. Open the page signed in to Claude.");return}
  $("ok").disabled=true;
  const again=scanFlow&&!editing;
- try{await fn();try{localStorage.setItem("fzlast",$("freezer").value)}catch(e){}$("dlg").close();if(again)setTimeout(()=>camStart(fastFlow?"fast":"open"),400)}catch(e){fail("That didn't save. Check your connection and that you have edit access, then try again.")}
+ try{await fn();try{localStorage.setItem("fzlast",$("freezer").value)}catch(e){}$("dlg").close();scanFlow=fastFlow=false}catch(e){fail("That didn't save. Check your connection and that you have edit access, then try again.")}
  $("ok").disabled=false;
 }
 function fail(m){$("err").textContent=m;$("err").hidden=false}
