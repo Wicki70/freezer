@@ -135,7 +135,7 @@ td .flag{font-size:11px;padding:0 6px}
 const ZONES=["Shelf 1","Shelf 2","Shelf 3","Drawer 1","Drawer 2","Drawer 3","Drawer 4"],OLD={Top:"Shelf 1",Middle:"Shelf 2",Bottom:"Shelf 3"};
 const API="https://script.google.com/macros/s/AKfycbzrsYYzkAHLbb75YvWYtNFI2Eh59QD3fcZWWuVikMg4t37hOMtLAw3LB2wMt6ZBfJHQ/exec",BASE="https://wicki70.github.io/freezer/",$=id=>document.getElementById(id),LIMIT={Meat:120,Veggies:240,Leftovers:90,Other:180};
 let selecting=false,sel=new Set(),sortKey="days",sortDir=-1,db=null,dl=null,items={},ready=false,view="in",next=1,editing=null,pending=null;
-const pad=n=>"F-"+String(n).padStart(3,"0");
+const pad=n=>"F-"+(parseInt(n,10)||0);
 const serial=i=>i.label||i.serial||"";
 const nextM=()=>Object.values(items).reduce((m,i)=>Math.max(m,+((i.serial||"").match(/^M-(\d+)$/)||[0,0])[1]),0)+1;
 const manual=n=>"M-"+String(n).padStart(3,"0");
@@ -229,7 +229,7 @@ function cabinet(inn){
 const byNo=n=>{const all=Object.values(items).filter(i=>serial(i).toUpperCase()===n);return all.find(i=>!i.usedAt)||all[0]};
 // returns the label and serial fields for the number box, or null if another item in the freezer has it
 function number(){
- let n=$("no").value.trim().toUpperCase().replace(/^([FM])[ -]?(\d+)$/,(x,a,b)=>a+"-"+b.padStart(3,"0"));
+ let n=$("no").value.trim().toUpperCase().replace(/^([FM])[ -]?(\d+)$/,(x,a,b)=>a+"-"+(a==="F"?String(parseInt(b,10)):b.padStart(3,"0")));
  if(!n)n=manual(nextM());
  const other=Object.values(items).find(i=>i.id!==editing&&!i.usedAt&&serial(i).toUpperCase()===n);
  if(other){fail(n+" is already on "+other.name+". Pick another number.");return null}
@@ -387,7 +387,7 @@ $("qBtn").onclick=()=>{const o=$("qBox").hidden;$("qBox").hidden=!o;$("qBtn").se
 if(/^#[FM]-\d+$/i.test(location.hash))intro.style.display="none",intro.classList.add("gone");else playDoor();
 
 // ---- camera scanner ----
-const codeOf=t=>{const m=String(t||"").trim().match(/(?:^|#)([FM]-\d+)$/i);return m?m[1].toUpperCase().replace(/^([FM]-)(\d+)$/,(x,p,n)=>p+n.padStart(3,"0")):null};
+const codeOf=t=>{const m=String(t||"").trim().match(/(?:^|#)([FM]-\d+)$/i);return m?m[1].toUpperCase().replace(/^([FM]-)(\d+)$/,(x,p,n)=>p==="F-"?p+parseInt(n,10):p+n.padStart(3,"0")):null};
 let stream=null,camMode="open",camLast="",camAt=0,camRun=false;
 function camText(m,bad){$("camMsg").textContent=m;$("camMsg").style.color=bad?"var(--bad)":""}
 function camLabel(){$("camMode").hidden=camMode==="code";$("camT").textContent=camMode==="remove"?"Scan to remove":camMode==="code"?"Scan package barcode":"Scan to add";$("camMode").textContent=camMode==="remove"?"Switch to: scan to add":"Switch to: remove items"}
