@@ -78,6 +78,7 @@ td .flag{font-size:11px;padding:0 6px}
 <button type="button" id="hFast" class="wide go">⚡ Fast add: label, barcode, date</button>
 <button type="button" id="hCam" class="wide go">📷 Scan to add</button>
 <button type="button" id="hRem" class="wide stop">➖ Scan to remove</button>
+<button type="button" id="hChk" class="wide"><span>✅</span> Inventory check</button>
 <button type="button" id="qBtn" aria-expanded="false" aria-controls="quick"><span>⚡</span>Quick add</button>
 <div class="panel" id="qBox" hidden><div id="quick" class="row"></div><p id="qa" role="status" hidden><span></span> <button type="button" id="undo">Undo</button> <button type="button" id="fix">Edit</button></p></div>
 <button type="button" id="hScan"><span>🔳</span>Label from a photo</button>
@@ -120,6 +121,13 @@ td .flag{font-size:11px;padding:0 6px}
 <div id="camMsg" class="sub" role="status">Starting the camera…</div>
 <div id="camPick" class="row" hidden></div>
 <div class="row"><button type="button" id="camManual" hidden>✍️ Type it in myself</button><button type="button" id="camSkip" hidden>Skip ›</button><button type="button" id="camMode"></button><button type="button" id="camClose">Done</button></div></div></dialog>
+<dialog id="chk"><div class="stack"><h2>Inventory check</h2>
+<div class="sub">Scan the labels on what's in the freezer. Anything you don't scan shows up as missing.</div>
+<label>Which freezer<select id="chkFz"><option>All</option><option>Upstairs</option><option>Downstairs</option></select></label>
+<div id="chkSum" class="sub" role="status"></div>
+<button type="button" class="primary" id="chkScan">📷 Scan items</button>
+<div id="chkList" class="stack"></div>
+<div class="row"><button type="button" id="chkReset">Start over</button><button type="button" id="chkClose">Close</button></div></div></dialog>
 <dialog id="dlg"><form id="form" class="stack">
 <h2 id="dTitle"></h2><div id="dInfo" class="sub"></div>
 <div><div class="sub" style="margin-bottom:4px">Which freezer is it going in?</div><input type="hidden" id="freezer" value="Upstairs"><div class="row" id="fzPick" role="group" aria-label="Which freezer"><button type="button" data-p="Upstairs" style="flex:1;min-height:48px;font-size:1.05em">⬆️ Upstairs</button><button type="button" data-p="Downstairs" style="flex:1;min-height:48px;font-size:1.05em">⬇️ Downstairs</button></div></div>
@@ -405,7 +413,7 @@ if(/^#[FM]-\d+$/i.test(location.hash))intro.style.display="none",intro.classList
 const codeOf=t=>{const m=String(t||"").trim().match(/(?:^|#)([FM]-\d+)$/i);return m?m[1].toUpperCase().replace(/^([FM]-)(\d+)$/,(x,p,n)=>p==="F-"?p+parseInt(n,10):p+n.padStart(3,"0")):null};
 let stream=null,camMode="open",camLast="",camAt=0,camRun=false;
 function camText(m,bad){$("camMsg").textContent=m;$("camMsg").style.color=bad?"var(--bad)":""}
-function camLabel(){$("camMode").hidden=camMode==="code"||camMode==="fast";$("camSkip").hidden=$("camManual").hidden=!(camMode==="fast"&&fast.step!=="label");$("camT").textContent=camMode==="fast"?"Fast add · step "+({label:1,code:2,date:3})[fast.step]+" of 3":camMode==="remove"?"Scan to remove":camMode==="code"?"Scan package barcode":"Scan to add";$("camMode").textContent=camMode==="remove"?"Switch to: scan to add":"Switch to: remove items"}
+function camLabel(){$("camMode").hidden=camMode==="code"||camMode==="fast"||camMode==="check";$("camSkip").hidden=$("camManual").hidden=!(camMode==="fast"&&fast.step!=="label");$("camT").textContent=camMode==="check"?"Inventory check":camMode==="fast"?"Fast add · step "+({label:1,code:2,date:3})[fast.step]+" of 3":camMode==="remove"?"Scan to remove":camMode==="code"?"Scan package barcode":"Scan to add";$("camMode").textContent=camMode==="remove"?"Switch to: scan to add":"Switch to: remove items"}
 async function camStart(mode){
  if(mode==="fast"){fast={step:"label",label:null,code:null,lookup:null,seen:null,cands:new Map()};$("camPick").hidden=true;(ocrP=ocrP||loadOcr()).catch(()=>{ocrP=null})}
  if(mode!=="code"&&typeof jsQR!=="function"){note("The label reader didn't load. Check your connection and reload.");return}
@@ -414,7 +422,7 @@ async function camStart(mode){
  if(mode==="code"&&!("BarcodeDetector" in window)){camText("This phone's browser can't read package barcodes. Use Look it up instead.",true);return}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
   try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
-  const v=$("camV");v.srcObject=stream;await v.play();camText(camMode==="fast"?FASTMSG.label:camMode==="remove"?"Point at a label to mark it used.":camMode==="code"?"Point at the barcode on the package.":"Point at a freezer label or the barcode on the package.");camRun=true;camLoop()}
+  const v=$("camV");v.srcObject=stream;await v.play();camText(camMode==="check"?"Point at each label. I'll tick it off.":camMode==="fast"?FASTMSG.label:camMode==="remove"?"Point at a label to mark it used.":camMode==="code"?"Point at the barcode on the package.":"Point at a freezer label or the barcode on the package.");camRun=true;camLoop()}
  catch(e){camText("The camera isn't available. Allow camera access for this page, or use Label from a photo.",true)}
 }
 function camStop(){camRun=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("camV").srcObject=null}
@@ -426,7 +434,7 @@ async function camScan(v){
  let hit=null;
  if(native){
   try{bd=bd||new BarcodeDetector({formats:["qr_code","ean_13","ean_8","upc_a","upc_e"]});
-   for(const r of await bd.detect(v)){if(r.format==="qr_code"){if(camMode==="code")continue;const c=codeOf(r.rawValue);if(c){hit={q:c};break}}else if(camMode!=="remove"){hit={p:r.rawValue};break}}}catch(e){}
+   for(const r of await bd.detect(v)){if(r.format==="qr_code"){if(camMode==="code")continue;const c=codeOf(r.rawValue);if(c){hit={q:c};break}}else if(camMode!=="remove"&&camMode!=="check"){hit={p:r.rawValue};break}}}catch(e){}
  }
  if(!hit&&camMode!=="code"&&typeof jsQR==="function"){
   const k=Math.min(1,960/v.videoWidth),c=camLoop.c||(camLoop.c=document.createElement("canvas"));c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
@@ -538,11 +546,42 @@ async function fastFinish(date,manual){
 }
 $("camManual").onclick=()=>{if(fast.step!=="label")fastFinish(null,true)};
 $("camSkip").onclick=()=>{if(fast.step==="code")fastStep("date");else if(fast.step==="date")fastFinish(null)};
+// ---- inventory check: scan what is there, see what is missing ----
+let chk=(()=>{try{return JSON.parse(localStorage.getItem("fzchk"))||{}}catch(e){return{}}})();
+chk.ids=chk.ids||[];chk.extra=chk.extra||[];chk.fz=["All",...FZS].includes(chk.fz)?chk.fz:"All";
+const chkSave=()=>{try{localStorage.setItem("fzchk",JSON.stringify(chk))}catch(e){}};
+const chkScope=()=>Object.values(items).filter(i=>!i.usedAt&&(chk.fz==="All"||fzOf(i)===chk.fz));
+function chkRender(){
+ const seen=new Set(chk.ids),scope=chkScope(),missing=scope.filter(i=>!seen.has(i.id)).sort((a,b)=>a.name.localeCompare(b.name)),found=scope.length-missing.length;
+ $("chkFz").value=chk.fz;
+ $("chkSum").textContent=(chk.at?"Started "+nice(chk.at)+". ":"")+"Found "+found+" of "+scope.length+(missing.length?" · "+missing.length+" not scanned yet":scope.length?" · everything is accounted for 🎉":"")+(chk.extra.length?" · "+chk.extra.length+" label"+(chk.extra.length>1?"s":"")+" not in your list ("+chk.extra.join(", ")+")":"");
+ const rows=missing.map(i=>{const r=document.createElement("div");r.className="row";const t=document.createElement("span");t.style.flex="1 1 100%";t.textContent=[i.name,serial(i),fzOf(i)==="Upstairs"?"⬆️":"⬇️",i.shelf].filter(Boolean).join(" · ");
+  const a=document.createElement("button");a.type="button";a.textContent="✓ It's here";a.onclick=()=>{chk.ids.push(i.id);chkSave();chkRender()};
+  const b=document.createElement("button");b.type="button";b.textContent="Used it up";b.onclick=async()=>{try{await db.doc("items/"+i.id).update({usedAt:ymd(new Date())});chkRender()}catch(e){note("Couldn't save that. Try again.")}};
+  r.append(t,a,b);return r});
+ const h=document.createElement("div");h.className="sub";h.textContent=missing.length?"Not scanned yet. Tap ✓ if it's there (like items with no label), or Used it up if it's gone:":"";
+ $("chkList").replaceChildren(...(missing.length?[h,...rows]:[]));
+}
+function chkOpen(){chkRender();if(!$("chk").open)$("chk").showModal()}
+function chkHit(l){
+ const it=byNo(l),buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+ if(!it||it.usedAt){if(!chk.extra.includes(l)){chk.extra.push(l);chkSave()}camText("⚠️ "+l+(it?" is marked used up in your list.":" isn't in your list."),true);buzz([120,60,120]);return}
+ if(chk.ids.includes(it.id)){camText("Already checked: "+it.name+".");return}
+ chk.ids.push(it.id);if(!chk.at)chk.at=ymd(new Date());chkSave();
+ const sc=chkScope(),n=sc.filter(i=>chk.ids.includes(i.id)).length;
+ camText("✓ "+it.name+" ("+l+") · "+n+" of "+sc.length+(chk.fz!=="All"&&fzOf(it)!==chk.fz?" · listed in "+fzOf(it)+" freezer":""));buzz(60);
+}
+$("hChk").onclick=()=>{if(!ready){note("Your list is still loading.");return}chkOpen()};
+$("chkFz").onchange=()=>{chk.fz=$("chkFz").value;chkSave();chkRender()};
+$("chkScan").onclick=()=>{if(!chk.at){chk.at=ymd(new Date());chkSave()}$("chk").close();scanFlow=fastFlow=false;camStart("check")};
+$("chkReset").onclick=()=>{if($("chkReset").dataset.arm!=="1"){$("chkReset").dataset.arm="1";$("chkReset").textContent="Tap again to clear";return}$("chkReset").dataset.arm="";$("chkReset").textContent="Start over";chk.ids=[];chk.extra=[];chk.at=null;chkSave();chkRender()};
+$("chkClose").onclick=()=>{$("chkReset").dataset.arm="";$("chkReset").textContent="Start over";$("chk").close()};
 function camLoop(){
  if(!camRun)return;const v=$("camV");
  if(!busy&&v.readyState>=2&&v.videoWidth){busy=true;camScan(v).catch(()=>{}).finally(()=>{busy=false})}
  requestAnimationFrame(camLoop)}
 async function camHit(l){
+ if(camMode==="check")return chkHit(l);
  const it=byNo(l);
  if(camMode==="open"){camStop();$("cam").close();open(it?it.id:null,l);return}
  if(!it||it.usedAt){camText(l+(it?" was already used.":" isn't in the freezer."),true);return}
@@ -551,8 +590,8 @@ async function camHit(l){
 }
 $("hCam").onclick=()=>{scanFlow=true;fastFlow=false;camStart("open")};$("hRem").onclick=()=>{scanFlow=false;fastFlow=false;camStart("remove")};$("hFast").onclick=()=>{scanFlow=true;fastFlow=true;camStart("fast")};
 $("camMode").onclick=()=>{camMode=camMode==="remove"?"open":"remove";camLast="";camLabel();camText(camMode==="remove"?"Point at a label to mark it used.":"Point at a freezer label or the barcode on the package.")};
-$("camClose").onclick=()=>{camStop();$("cam").close();if(!$("dlg").open)scanFlow=fastFlow=false};
-$("cam").addEventListener("cancel",camStop);
+$("camClose").onclick=()=>{const c=camMode==="check";camStop();$("cam").close();if(c){chkOpen();return}if(!$("dlg").open)scanFlow=fastFlow=false};
+$("cam").addEventListener("cancel",()=>{const c=camMode==="check";camStop();if(c)setTimeout(chkOpen,50)});
 
 // ---- storage: Google Sheet through the Apps Script web app ----
 function makeDb(){
