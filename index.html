@@ -621,13 +621,16 @@ function makeDb(){
  async function pull(){if(busy)return;if(!K)K=await ask();const r=await fetch(API+"?t="+Date.now()+"&k="+encodeURIComponent(K));const j=await r.json();if(j.error==="auth"){K="";try{localStorage.removeItem("fzk")}catch(e){}K=await ask("That passcode didn't work. Try again.");return pull()}if(!j.ok||busy)return;try{localStorage.setItem("fzk",K)}catch(e){}
   cache={};j.items.forEach(x=>{const[id,d]=fromRow(x);cache[id]=d});nextN=j.next||1;emit();lab.forEach(f=>f({exists:true,data:()=>({next:nextN})}));firstDone=true}
  async function guard(fn){busy++;try{return await fn()}finally{busy--;pull().catch(()=>{})}}
+ let q=Promise.resolve();
+ // save on screen at once, send to the Sheet in the background; undo and warn if the Sheet refuses
+ const bg=(apply,revert,send)=>{busy++;apply();emit();const p=q.then(send);let bad="";q=p.catch(()=>{});p.catch(e=>{bad=(e&&e.message)||"That didn't save. Check your connection and try again.";revert();emit();note(bad)}).finally(()=>{busy--;pull().catch(()=>{}).then(()=>{if(bad)note(bad)})});return Promise.resolve()};
  const ref=path=>{const[kind,id]=path.split("/");
-  if(kind==="meta")return{onSnapshot(f){lab.push(f);if(firstDone)f({exists:true,data:()=>({next:nextN})})},set:d=>guard(async()=>{await post({action:"setNext",next:d.next});nextN=d.next})};
+  if(kind==="meta")return{onSnapshot(f){lab.push(f);if(firstDone)f({exists:true,data:()=>({next:nextN})})},set:d=>{const o=nextN;return bg(()=>{nextN=d.next},()=>{nextN=o},()=>post({action:"setNext",next:d.next}))}};
   return{
    get:async()=>({exists:!!cache[id],data:()=>cache[id]}),
-   set:d=>guard(async()=>{await post({action:"upsert",match:"",row:rowOf(id,d)});cache[id]={...d};emit()}),
-   update:p=>guard(async()=>{const old=cache[id]||{},d={...old,...p},nid=d.label||d.serial||id;await post({action:"upsert",match:id,row:rowOf(nid,d)});if(nid!==id)delete cache[id];cache[nid]=d;emit()}),
-   delete:()=>guard(async()=>{await post({action:"delete",serial:id});delete cache[id];emit()})}};
+   set:d=>{const pv=cache[id];return bg(()=>{cache[id]={...d}},()=>{pv?cache[id]=pv:delete cache[id]},()=>post({action:"upsert",match:"",row:rowOf(id,d)}))},
+   update:p=>{const old=cache[id]||{},d={...old,...p},nid=d.label||d.serial||id;return bg(()=>{if(nid!==id)delete cache[id];cache[nid]=d},()=>{delete cache[nid];if(cache[id]===undefined&&old&&Object.keys(old).length)cache[id]=old},()=>post({action:"upsert",match:id,row:rowOf(nid,d)}))},
+   delete:()=>{const pv=cache[id];return bg(()=>{delete cache[id]},()=>{if(pv)cache[id]=pv},()=>post({action:"delete",serial:id}))}}};
  return{doc:ref,collection:()=>({onSnapshot(f,err){subs.push(f);const go=()=>pull().catch(e=>{if(!firstDone)err&&err(e)});go();setInterval(()=>{if(document.visibilityState==="visible")go()},20000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")go()})}})}
 }
 dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
