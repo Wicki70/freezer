@@ -68,6 +68,7 @@ td .flag{font-size:11px;padding:0 6px}
 <main>
 <h1>Freezer inventory</h1>
 <p class="sub" id="sum">Loading your freezer…</p>
+<div class="row" id="fzSw" role="group" aria-label="Which freezer"><button type="button" data-fz="All">All</button><button type="button" data-fz="Upstairs">⬆️ Upstairs</button><button type="button" data-fz="Downstairs">⬇️ Downstairs</button></div>
 
 <p id="note" role="status" hidden></p>
 <p style="margin:0 0 12px"><button id="back" type="button" hidden>‹ Home</button></p>
@@ -124,6 +125,7 @@ td .flag{font-size:11px;padding:0 6px}
 <div id="finder" class="stack"><div class="row"><button type="button" id="bcBtn">📷 Scan package barcode</button><button type="button" id="lkBtn">🔎 No barcode? Look it up</button></div><div id="lkRes" class="stack" hidden></div></div>
 <div class="two"><label>Type<select id="type"><option>Meat</option><option>Veggies</option><option>Leftovers</option><option>Other</option></select></label>
 <label>Shelf<select id="shelf"></select></label></div>
+<label>Which freezer<select id="freezer"><option>Upstairs</option><option>Downstairs</option></select></label>
 <label>How much<input id="qty" maxlength="30" placeholder="2 lb, 3 bags"></label>
 <div class="two"><label>Date put in<input id="added" type="date" required></label><label>Use by (optional)<input id="useBy" type="date"></label></div>
 <div class="row"><button type="button" data-m="1">Use by +1 month</button><button type="button" data-m="3">+3</button><button type="button" data-m="6">+6</button></div>
@@ -145,16 +147,23 @@ const nice=s=>new Date(s+"T12:00").toLocaleDateString(undefined,{month:"short",d
 function flag(i){const t=ymd(new Date());if(i.useBy){const n=days(t,i.useBy);if(n<0)return["Past use-by","bad"];if(n<=14)return["Use soon",""];return null}return days(i.added,t)>=(LIMIT[i.type]||180)?["Use soon",""]:null}
 function note(m){$("note").textContent=m||"";$("note").hidden=!m}
 function options(el,all,list){const v=el.value;el.replaceChildren(new Option(all,""),...list.map(x=>new Option(x,x)));el.value=list.includes(v)?v:""}
+const FZS=["Upstairs","Downstairs"];
+let curFz=(()=>{try{const v=localStorage.getItem("fzsel");return v==="All"||FZS.includes(v)?v:"All"}catch(e){return"All"}})();
+const fzOf=i=>FZS.includes(i.freezer)?i.freezer:"Upstairs";
+const addFz=()=>{if(FZS.includes(curFz))return curFz;try{const v=localStorage.getItem("fzlast");if(FZS.includes(v))return v}catch(e){}return"Upstairs"};
+function setFz(v){curFz=v;try{localStorage.setItem("fzsel",v)}catch(e){}render()}
+document.querySelectorAll("[data-fz]").forEach(b=>b.onclick=()=>setFz(b.dataset.fz));
 function render(){
- const all=Object.values(items),inn=all.filter(i=>!i.usedAt),soon=inn.filter(flag).length;
- if(ready)$("sum").textContent=inn.length+(inn.length===1?" item":" items")+" in the freezer, "+soon+" to use soon";
+ document.querySelectorAll("[data-fz]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.fz===curFz)));
+ const all=Object.values(items).filter(i=>curFz==="All"||fzOf(i)===curFz),inn=all.filter(i=>!i.usedAt),soon=inn.filter(flag).length;
+ if(ready)$("sum").textContent=inn.length+(inn.length===1?" item":" items")+" in the "+(curFz==="All"?"freezers":curFz.toLowerCase()+" freezer")+", "+soon+" to use soon";
  const shelves=[...new Set([...ZONES,...all.map(i=>i.shelf).filter(Boolean)])];
  options($("fType"),"All types",Object.keys(LIMIT));options($("fShelf"),"All shelves",shelves);
  cabinet(inn);
  const q=$("q").value.trim().toLowerCase(),onlySoon=$("soon").getAttribute("aria-pressed")==="true";
  const rows=(view==="used"?all.filter(i=>i.usedAt):inn).filter(i=>(!q||(i.name+" "+serial(i)).toLowerCase().includes(q))&&(!$("fType").value||i.type===$("fType").value)&&(!$("fShelf").value||i.shelf===$("fShelf").value)&&(!onlySoon||view==="used"||flag(i)));
  const used=view==="used",today=ymd(new Date()),age=i=>Math.max(0,days(i.added,i.usedAt||today));
- const spotName=i=>OLD[i.shelf]||i.shelf||"";
+ const spotName=i=>[curFz==="All"?fzOf(i):"",OLD[i.shelf]||i.shelf||""].filter(Boolean).join(" · ");
  // without a use-by date, suggest one from the same age limit that raises "Use soon"
  const eatBy=i=>i.useBy||ymd(new Date(Date.parse(i.added+"T12:00")+(LIMIT[i.type]||180)*864e5));
  const cols=[["name","Item",i=>i.name.toLowerCase()],used?["end","Used",i=>i.usedAt]:["end","Eat by",eatBy],["days","Days in",age]];
@@ -208,7 +217,7 @@ function home(inn){
 }
 async function quickAdd(btn,name,type){
  if(!db){note("Saving isn't available here.");return}btn.disabled=true;
- const doc={name,type,shelf:"",qty:"",added:ymd(new Date()),useBy:"",label:null,serial:manual(nextM()),usedAt:""},id=doc.serial;
+ const doc={name,type,shelf:"",freezer:addFz(),qty:"",added:ymd(new Date()),useBy:"",label:null,serial:manual(nextM()),usedAt:""},id=doc.serial;
  try{await db.doc("items/"+id).set(doc);lastAdded=id;$("qa").firstChild.textContent="Added "+name+" as "+doc.serial+".";$("qa").hidden=false;note("")}
  catch(e){note("That didn't save. Try again.")}
  btn.disabled=false;
@@ -244,6 +253,7 @@ function open(id,label){
  $("dInfo").textContent=i&&i.usedAt?"Marked used on "+nice(i.usedAt):"";
  for(const k of ["name","type","shelf","qty","added","useBy"])if(i)$(k).value=i[k]||"";
  if(!i)$("added").value=ymd(new Date());
+ $("freezer").value=i?fzOf(i):addFz();
  $("no").value=i?serial(i):pending||"";
  $("finder").hidden=!!i;$("lkRes").hidden=true;$("lkRes").replaceChildren();
  $("useIt").hidden=!i;$("useOne").hidden=!i||!!i.usedAt||!(parseInt(i.qty)>1);$("del").hidden=!i;$("useIt").textContent=i&&i.usedAt?"Put back":"Mark used";$("del").textContent="Delete";
@@ -253,11 +263,11 @@ async function write(fn){
  if(!db){fail("Saving isn't available here. Open the page signed in to Claude.");return}
  $("ok").disabled=true;
  const again=scanFlow&&!editing;
- try{await fn();$("dlg").close();if(again)setTimeout(()=>camStart("open"),400)}catch(e){fail("That didn't save. Check your connection and that you have edit access, then try again.")}
+ try{await fn();try{localStorage.setItem("fzlast",$("freezer").value)}catch(e){}$("dlg").close();if(again)setTimeout(()=>camStart("open"),400)}catch(e){fail("That didn't save. Check your connection and that you have edit access, then try again.")}
  $("ok").disabled=false;
 }
 function fail(m){$("err").textContent=m;$("err").hidden=false}
-const fields=()=>({name:$("name").value.trim(),type:$("type").value,shelf:$("shelf").value.trim(),qty:$("qty").value.trim(),added:$("added").value,useBy:$("useBy").value});
+const fields=()=>({name:$("name").value.trim(),type:$("type").value,shelf:$("shelf").value.trim(),freezer:$("freezer").value,qty:$("qty").value.trim(),added:$("added").value,useBy:$("useBy").value});
 $("form").onsubmit=e=>{e.preventDefault();const f=fields();if(!f.name){fail("Type what it is first.");return}
  const no=number();if(!no)return;
  write(async()=>{if(editing)await db.doc("items/"+editing).update({...f,...no});
@@ -478,8 +488,8 @@ $("cam").addEventListener("cancel",camStop);
 // ---- storage: Google Sheet through the Apps Script web app ----
 function makeDb(){
  let cache={},subs=[],lab=[],nextN=1,busy=0,firstDone=false;
- const rowOf=(id,d)=>({serial:d.label||d.serial||id,name:d.name||"",type:d.type||"",shelf:d.shelf||"",qty:String(d.qty||""),added:d.added||"",useBy:d.useBy||"",usedAt:d.usedAt||""});
- const fromRow=r=>{const f=/^F-\d+$/.test(r.serial);return[r.serial,{name:r.name,type:r.type,shelf:r.shelf,qty:r.qty,added:r.added,useBy:r.useBy,usedAt:r.usedAt,label:f?r.serial:null,serial:f?"":r.serial}]};
+ const rowOf=(id,d)=>({serial:d.label||d.serial||id,name:d.name||"",type:d.type||"",shelf:d.shelf||"",freezer:d.freezer||"",qty:String(d.qty||""),added:d.added||"",useBy:d.useBy||"",usedAt:d.usedAt||""});
+ const fromRow=r=>{const f=/^F-\d+$/.test(r.serial);return[r.serial,{name:r.name,type:r.type,shelf:r.shelf,freezer:r.freezer||"",qty:r.qty,added:r.added,useBy:r.useBy,usedAt:r.usedAt,label:f?r.serial:null,serial:f?"":r.serial}]};
  const emit=()=>{const docs=Object.entries(cache).map(([id,d])=>({id,data:()=>({...d})}));subs.forEach(f=>f({docs,metadata:{fromCache:false}}))};
  let K="";try{K=localStorage.getItem("fzk")||""}catch(e){}
  let asking=null;
