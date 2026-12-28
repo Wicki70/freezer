@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Freezer inventory</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b6e99"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="A household freezer inventory. Add food with a date and use-by date, sort and filter what is inside, mark things used, and save sheets of numbered QR code labels to print. Also a pantry or storage tracker.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
@@ -463,6 +464,7 @@ function makeDb(){
  return{doc:ref,collection:()=>({onSnapshot(f,err){subs.push(f);const go=()=>pull().catch(e=>{if(!firstDone)err&&err(e)});go();setInterval(()=>{if(document.visibilityState==="visible")go()},20000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")go()})}})}
 }
 dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 (async()=>{
  if(API.startsWith("__")){$("sum").textContent="";note("This page isn't connected to your Google Sheet yet.");return}
  db=makeDb();
