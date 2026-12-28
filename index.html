@@ -99,7 +99,7 @@ td .flag{font-size:11px;padding:0 6px}
 </section>
 <section id="fzView" hidden><div id="cab"></div></section>
 <section id="labView" class="stack" hidden>
-<p style="margin:0">Save a sheet as a picture, then print it on US Letter at <b>100% size</b> (not “fit to page”). Test on plain paper first.</p>
+<p style="margin:0">Save one sheet as a picture, or type how many labels you want (like 100 or 200) and save them all as one PDF. Print on US Letter at <b>100% size</b> (not “fit to page”). Test on plain paper first.</p>
 <label>Label sheet<select id="layout"><option value="q">20 per sheet, 1½ in squares (your Avery labels)</option><option value="s">30 per sheet, 1 × 2⅝ in (Avery 5160)</option><option value="l">10 per sheet, 2 × 4 in (Avery 5163)</option></select></label>
 <div id="adj" class="stack"><p class="sub" style="margin:0">These spacings are estimates. Print on plain paper with outlines on, hold it against a label sheet up to a window, then measure your sheet in inches and correct them.</p>
 <div class="two"><label>Top edge to first label<input id="mt" type="number" step="0.01" value="0.75"></label><label>Left edge to first label<input id="ml" type="number" step="0.01" value="0.5"></label><label>Gap between columns<input id="gx" type="number" step="0.01" value="0.5"></label><label>Gap between rows<input id="gy" type="number" step="0.01" value="0.5"></label></div>
@@ -107,6 +107,8 @@ td .flag{font-size:11px;padding:0 6px}
 <label>Picture in the middle<select id="pet"><option value="mix:all">Mixed: all creatures</option><option value="mix:Pets and farm">Mixed: Pets and farm</option><option value="mix:Wild animals">Mixed: Wild animals</option><option value="mix:Sea creatures">Mixed: Sea creatures</option><option value="mix:Birds and bugs">Mixed: Birds and bugs</option><option value="mix:Dinos and reptiles">Mixed: Dinos and reptiles</option><option value="mix:Fantasy">Mixed: Fantasy</option><option value="none">None</option><optgroup label="Just one: Pets and farm"><option value="one:🐱">Cat</option><option value="one:🐶">Dog</option><option value="one:🐭">Mouse</option><option value="one:🐹">Hamster</option><option value="one:🐰">Bunny</option><option value="one:🐮">Cow</option><option value="one:🐷">Pig</option><option value="one:🐔">Chicken</option><option value="one:🐴">Horse</option><option value="one:🐑">Sheep</option><option value="one:🐐">Goat</option><option value="one:🦆">Duck</option><option value="one:🐓">Rooster</option><option value="one:🦃">Turkey</option><option value="one:🐤">Chick</option><option value="one:🐫">Camel</option></optgroup><optgroup label="Just one: Wild animals"><option value="one:🦁">Lion</option><option value="one:🐯">Tiger</option><option value="one:🐻">Bear</option><option value="one:🐺">Wolf</option><option value="one:🦊">Fox</option><option value="one:🐵">Monkey</option><option value="one:🐘">Elephant</option><option value="one:🦒">Giraffe</option><option value="one:🐼">Panda</option><option value="one:🐨">Koala</option><option value="one:🦓">Zebra</option><option value="one:🦏">Rhino</option><option value="one:🦛">Hippo</option><option value="one:🦘">Kangaroo</option><option value="one:🦌">Deer</option><option value="one:🦔">Hedgehog</option><option value="one:🦦">Otter</option><option value="one:🦥">Sloth</option><option value="one:🦙">Llama</option><option value="one:🐗">Boar</option><option value="one:🦇">Bat</option><option value="one:🐿️">Chipmunk</option><option value="one:🐃">Buffalo</option><option value="one:🦡">Badger</option><option value="one:🦨">Skunk</option><option value="one:🦫">Beaver</option></optgroup><optgroup label="Just one: Sea creatures"><option value="one:🐳">Whale</option><option value="one:🐬">Dolphin</option><option value="one:🦈">Shark</option><option value="one:🐙">Octopus</option><option value="one:🦀">Crab</option><option value="one:🐟">Fish</option><option value="one:🐠">Tropical fish</option><option value="one:🦭">Seal</option><option value="one:🦑">Squid</option><option value="one:🦞">Lobster</option><option value="one:🐡">Pufferfish</option><option value="one:🦐">Shrimp</option></optgroup><optgroup label="Just one: Birds and bugs"><option value="one:🦉">Owl</option><option value="one:🐧">Penguin</option><option value="one:🦩">Flamingo</option><option value="one:🦜">Parrot</option><option value="one:🦅">Eagle</option><option value="one:🦢">Swan</option><option value="one:🦚">Peacock</option><option value="one:🐦">Bird</option><option value="one:🦋">Butterfly</option><option value="one:🐝">Bee</option><option value="one:🐞">Ladybug</option><option value="one:🐌">Snail</option><option value="one:🐜">Ant</option><option value="one:🦗">Cricket</option></optgroup><optgroup label="Just one: Dinos and reptiles"><option value="one:🦖">T-rex</option><option value="one:🦕">Long-neck dino</option><option value="one:🐊">Crocodile</option><option value="one:🦎">Lizard</option><option value="one:🐢">Turtle</option><option value="one:🐍">Snake</option><option value="one:🐸">Frog</option></optgroup><optgroup label="Just one: Fantasy"><option value="one:🐉">Dragon</option><option value="one:🦄">Unicorn</option><option value="one:🧚">Fairy</option><option value="one:🧜">Mermaid</option><option value="one:🧞">Genie</option><option value="one:🧙">Wizard</option><option value="one:🧝">Elf</option><option value="one:👻">Ghost</option><option value="one:👽">Alien</option><option value="one:🤖">Robot</option><option value="one:👾">Space invader</option></optgroup></select></label>
 <label style="flex-direction:row;align-items:center;gap:8px"><input id="pname" type="checkbox" style="width:auto;min-height:0">Print the creature's name next to the number</label>
 <label>Start at number<input id="start" type="number" min="1" inputmode="numeric"></label>
+<label>How many labels<input id="cnt" type="number" min="1" max="1000" inputmode="numeric" placeholder="Blank = one sheet"></label>
+<div class="sub" id="cntNote" style="margin:-4px 0 0"></div>
 <button class="primary" id="save">Save label sheet</button>
 <canvas id="sheet" width="2550" height="3300" aria-label="Label sheet preview"></canvas>
 </section>
@@ -300,14 +302,17 @@ function pet(c,ox,oy,size,n){
  c.save();c.fillStyle="#fff";c.beginPath();c.arc(cx,cy,r,0,7);c.fill();
  c.font=Math.round(r*1.5)+"px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(cr[0],cx,cy+r*.06);c.restore();
 }
-function draw(){
+function startN(){return Math.max(1,parseInt($("start").value)||next)}
+function draw(st,lim){
+ st=st||startN();lim=lim||1e9;
  const c=$("sheet").getContext("2d"),v=$("layout").value,s=v==="s",D=300;
  $("adj").hidden=v!=="q";
- if(v==="q"){square(c,D);return}
+ if(v==="q"){square(c,D,st,lim);return}
  const L=s?{cols:3,rows:10,w:2.625,h:1,x:.1875,px:2.75,q:.86,f:.3}:{cols:2,rows:5,w:4,h:2,x:.156,px:4.1875,q:1.7,f:.55};
- c.fillStyle="#fff";c.fillRect(0,0,2550,3300);let n=Math.max(1,parseInt($("start").value)||next);
+ c.fillStyle="#fff";c.fillRect(0,0,2550,3300);let n=st;
  if(typeof qrcode!=="function")return;
  for(let r=0;r<L.rows;r++)for(let k=0;k<L.cols;k++,n++){
+  if(n-st>=lim)break;
   const x=(L.x+k*L.px)*D,y=(.5+r*L.h)*D,qr=qrcode(0,ecl());qr.addData(BASE+"#"+pad(n));qr.make();
   const m=qr.getModuleCount(),cell=Math.floor(L.q*D/(m+4)),size=cell*m,ox=Math.round(x+2*cell+10),oy=Math.round(y+(L.h*D-size)/2);
   c.fillStyle="#000";for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(qr.isDark(i,j))c.fillRect(ox+j*cell,oy+i*cell,cell,cell);pet(c,ox,oy,size,n);
@@ -315,11 +320,12 @@ function draw(){
   c.fillRect(tx,y+L.h*D*.78,x+L.w*D-tx-30,3);
  }
 }
-function square(c,D){
- c.fillStyle="#fff";c.fillRect(0,0,2550,3300);let n=Math.max(1,parseInt($("start").value)||next);
+function square(c,D,st,lim){
+ c.fillStyle="#fff";c.fillRect(0,0,2550,3300);let n=st;
  if(typeof qrcode!=="function")return;
  const num=id=>parseFloat($(id).value)||0,S=1.5*D;
  for(let r=0;r<5;r++)for(let k=0;k<4;k++,n++){
+  if(n-st>=lim)break;
   const x=(num("ml")+k*(1.5+num("gx")))*D,y=(num("mt")+r*(1.5+num("gy")))*D,qr=qrcode(0,ecl());qr.addData(BASE+"#"+pad(n));qr.make();
   const m=qr.getModuleCount(),cell=Math.floor(1.08*D/m),size=cell*m,ox=Math.round(x+(S-size)/2),oy=Math.round(y+.1*D);
   c.fillStyle="#000";for(let i=0;i<m;i++)for(let j=0;j<m;j++)if(qr.isDark(i,j))c.fillRect(ox+j*cell,oy+i*cell,cell,cell);pet(c,ox,oy,size,n);
@@ -328,13 +334,39 @@ function square(c,D){
  }
 }
 for(const id of ["mt","ml","gx","gy"]){try{const v=localStorage.getItem("fz-"+id);if(v!==null)$(id).value=v}catch(e){}$(id).oninput=()=>{try{localStorage.setItem("fz-"+id,$(id).value)}catch(e){}draw()}}
-$("line").onchange=draw;
-$("layout").onchange=draw;$("pet").onchange=draw;$("pname").onchange=draw;$("start").oninput=draw;
-$("save").onclick=()=>{ const first=Math.max(1,parseInt($("start").value)||next),count={q:20,s:30,l:10}[$("layout").value];draw();
- $("sheet").toBlob(async b=>{try{await dl.save({filename:"freezer-labels-"+pad(first)+".png",data:b})}catch(e){note("The sheet wasn't saved. Tap Save again to retry.");return}
-  note("Saved "+pad(first)+" to "+pad(first+count-1)+".");
-  if(db&&first+count>next){try{await db.doc("meta/labels").set({next:first+count});$("start").value=first+count;draw()}catch(e){note("Sheet saved, but the next label number didn't. Start your next sheet at "+(first+count)+".")}}},"image/png")};
-$("start").value=1;tab("home");
+$("line").onchange=()=>draw();
+$("layout").onchange=()=>{draw();cntNote()};$("pet").onchange=()=>draw();$("pname").onchange=()=>draw();$("start").oninput=()=>{draw();cntNote()};$("cnt").oninput=cntNote;
+const PER=()=>({q:20,s:30,l:10}[$("layout").value]);
+function cntNote(){const per=PER(),t=Math.min(1000,Math.max(1,parseInt($("cnt").value)||per)),pg=Math.ceil(t/per),f=startN();$("cntNote").textContent=t+" labels: "+pad(f)+" to "+pad(f+t-1)+(pg>1?", saved as one PDF with "+pg+" sheets.":", saved as one picture.")}
+function makePdf(jp){
+ const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+ const push=d=>{const u=typeof d==="string"?enc.encode(d):d;parts.push(u);len+=u.length};
+ const obj=(n,f)=>{offs[n]=len;push(n+" 0 obj\n");f();push("\nendobj\n")};
+ push("%PDF-1.4\n");
+ const kids=jp.map((_,i)=>(5+3*i)+" 0 R").join(" ");
+ obj(1,()=>push("<</Type/Catalog/Pages 2 0 R>>"));
+ obj(2,()=>push("<</Type/Pages/Kids["+kids+"]/Count "+jp.length+">>"));
+ jp.forEach((u,i)=>{const im=3+3*i,ct=4+3*i,pg=5+3*i,cs="q 612 0 0 792 0 0 cm /Im0 Do Q";
+  obj(im,()=>{push("<</Type/XObject/Subtype/Image/Width 2550/Height 3300/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+u.length+">>\nstream\n");push(u);push("\nendstream")});
+  obj(ct,()=>push("<</Length "+cs.length+">>\nstream\n"+cs+"\nendstream"));
+  obj(pg,()=>push("<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</XObject<</Im0 "+im+" 0 R>>>>/Contents "+ct+" 0 R>>"))});
+ const n=3+3*jp.length,xr=len;let x="xref\n0 "+n+"\n0000000000 65535 f \n";
+ for(let i=1;i<n;i++)x+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
+ push(x+"trailer\n<</Size "+n+"/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF");
+ return new Blob(parts,{type:"application/pdf"})}
+const toBlob=(t,q)=>new Promise(res=>$("sheet").toBlob(res,t,q));
+$("save").onclick=async()=>{ const first=startN(),per=PER(),total=Math.min(1000,Math.max(1,parseInt($("cnt").value)||per)),pages=Math.ceil(total/per);
+ const btn=$("save");btn.disabled=true;let blob,name;
+ try{
+  if(pages===1){draw(first,total);blob=await toBlob("image/png");name="freezer-labels-"+pad(first)+".png"}
+  else{const jp=[];for(let p=0;p<pages;p++){note("Making sheet "+(p+1)+" of "+pages+"…");await new Promise(r=>setTimeout(r,30));draw(first+p*per,Math.min(per,total-p*per));jp.push(new Uint8Array(await (await toBlob("image/jpeg",.95)).arrayBuffer()))}
+   blob=makePdf(jp);name="freezer-labels-"+pad(first)+"-to-"+pad(first+total-1)+".pdf"}
+  await dl.save({filename:name,data:blob})
+ }catch(e){note("The labels weren't saved. Tap Save again to retry.");btn.disabled=false;draw();return}
+ btn.disabled=false;note("Saved "+pad(first)+" to "+pad(first+total-1)+(pages>1?" ("+pages+" sheets in one PDF).":"."));
+ if(db&&first+total>next){try{await db.doc("meta/labels").set({next:first+total});$("start").value=first+total}catch(e){note("Saved, but the next label number didn't. Start your next labels at "+(first+total)+".")}}
+ draw();cntNote()};
+$("start").value=1;cntNote();tab("home");
 const intro=$("intro");let timers=[];
 function closeIntro(){timers.forEach(clearTimeout);$("vid").pause();intro.classList.add("gone")}
 const vid=$("vid");let opened=false;
