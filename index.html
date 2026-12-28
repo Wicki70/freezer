@@ -120,12 +120,12 @@ td .flag{font-size:11px;padding:0 6px}
 <div class="row"><button type="button" id="camMode"></button><button type="button" id="camClose">Done</button></div></div></dialog>
 <dialog id="dlg"><form id="form" class="stack">
 <h2 id="dTitle"></h2><div id="dInfo" class="sub"></div>
+<div><div class="sub" style="margin-bottom:4px">Which freezer is it going in?</div><input type="hidden" id="freezer" value="Upstairs"><div class="row" id="fzPick" role="group" aria-label="Which freezer"><button type="button" data-p="Upstairs" style="flex:1;min-height:48px;font-size:1.05em">⬆️ Upstairs</button><button type="button" data-p="Downstairs" style="flex:1;min-height:48px;font-size:1.05em">⬇️ Downstairs</button></div></div>
 <label>Serial number<input id="no" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Leave blank to number it for me"></label>
 <label>What is it?<input id="name" required maxlength="80"></label>
 <div id="finder" class="stack"><div class="row"><button type="button" id="bcBtn">📷 Scan package barcode</button><button type="button" id="lkBtn">🔎 No barcode? Look it up</button></div><div id="lkRes" class="stack" hidden></div></div>
 <div class="two"><label>Type<select id="type"><option>Meat</option><option>Veggies</option><option>Leftovers</option><option>Other</option></select></label>
 <label>Shelf<select id="shelf"></select></label></div>
-<label>Which freezer<select id="freezer"><option>Upstairs</option><option>Downstairs</option></select></label>
 <label>How much<input id="qty" maxlength="30" placeholder="2 lb, 3 bags"></label>
 <div class="two"><label>Date put in<input id="added" type="date" required></label><label>Use by (optional)<input id="useBy" type="date"></label></div>
 <div class="row"><button type="button" data-m="1">Use by +1 month</button><button type="button" data-m="3">+3</button><button type="button" data-m="6">+6</button></div>
@@ -150,8 +150,10 @@ function options(el,all,list){const v=el.value;el.replaceChildren(new Option(all
 const FZS=["Upstairs","Downstairs"];
 let curFz=(()=>{try{const v=localStorage.getItem("fzsel");return v==="All"||FZS.includes(v)?v:"All"}catch(e){return"All"}})();
 const fzOf=i=>FZS.includes(i.freezer)?i.freezer:"Upstairs";
-const addFz=()=>{if(FZS.includes(curFz))return curFz;try{const v=localStorage.getItem("fzlast");if(FZS.includes(v))return v}catch(e){}return"Upstairs"};
+const addFz=()=>{try{const v=localStorage.getItem("fzlast");if(FZS.includes(v))return v}catch(e){}return"Upstairs"};
 function setFz(v){curFz=v;try{localStorage.setItem("fzsel",v)}catch(e){}render()}
+const pickFz=v=>{$("freezer").value=v;document.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.p===v)))};
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>pickFz(b.dataset.p));
 document.querySelectorAll("[data-fz]").forEach(b=>b.onclick=()=>setFz(b.dataset.fz));
 function render(){
  document.querySelectorAll("[data-fz]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.fz===curFz)));
@@ -218,7 +220,7 @@ function home(inn){
 async function quickAdd(btn,name,type){
  if(!db){note("Saving isn't available here.");return}btn.disabled=true;
  const doc={name,type,shelf:"",freezer:addFz(),qty:"",added:ymd(new Date()),useBy:"",label:null,serial:manual(nextM()),usedAt:""},id=doc.serial;
- try{await db.doc("items/"+id).set(doc);lastAdded=id;$("qa").firstChild.textContent="Added "+name+" as "+doc.serial+".";$("qa").hidden=false;note("")}
+ try{await db.doc("items/"+id).set(doc);lastAdded=id;$("qa").firstChild.textContent="Added "+name+" to "+doc.freezer+" as "+doc.serial+".";$("qa").hidden=false;note("")}
  catch(e){note("That didn't save. Try again.")}
  btn.disabled=false;
 }
@@ -253,7 +255,7 @@ function open(id,label){
  $("dInfo").textContent=i&&i.usedAt?"Marked used on "+nice(i.usedAt):"";
  for(const k of ["name","type","shelf","qty","added","useBy"])if(i)$(k).value=i[k]||"";
  if(!i)$("added").value=ymd(new Date());
- $("freezer").value=i?fzOf(i):addFz();
+ pickFz(i?fzOf(i):addFz());
  $("no").value=i?serial(i):pending||"";
  $("finder").hidden=!!i;$("lkRes").hidden=true;$("lkRes").replaceChildren();
  $("useIt").hidden=!i;$("useOne").hidden=!i||!!i.usedAt||!(parseInt(i.qty)>1);$("del").hidden=!i;$("useIt").textContent=i&&i.usedAt?"Put back":"Mark used";$("del").textContent="Delete";
