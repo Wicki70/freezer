@@ -75,6 +75,7 @@ td .flag{font-size:11px;padding:0 6px}
 <section id="home">
 <input id="hq" type="search" placeholder="Search what's in the freezer" aria-label="Search the freezer">
 <div id="soonBox" class="panel" hidden><h2>Use soon</h2><div id="soonList" class="stack"></div></div>
+<button type="button" id="hFast" class="wide go">⚡ Fast add: label, barcode, date</button>
 <button type="button" id="hCam" class="wide go">📷 Scan to add</button>
 <button type="button" id="hRem" class="wide stop">➖ Scan to remove</button>
 <button type="button" id="qBtn" aria-expanded="false" aria-controls="quick"><span>⚡</span>Quick add</button>
@@ -117,7 +118,7 @@ td .flag{font-size:11px;padding:0 6px}
 <dialog id="cam"><div class="stack"><h2 id="camT">Scan to add</h2>
 <video id="camV" playsinline muted style="width:100%;border-radius:12px;background:#000;max-height:55vh"></video>
 <div id="camMsg" class="sub" role="status">Starting the camera…</div>
-<div class="row"><button type="button" id="camMode"></button><button type="button" id="camClose">Done</button></div></div></dialog>
+<div class="row"><button type="button" id="camSkip" hidden>Skip ›</button><button type="button" id="camMode"></button><button type="button" id="camClose">Done</button></div></div></dialog>
 <dialog id="dlg"><form id="form" class="stack">
 <h2 id="dTitle"></h2><div id="dInfo" class="sub"></div>
 <div><div class="sub" style="margin-bottom:4px">Which freezer is it going in?</div><input type="hidden" id="freezer" value="Upstairs"><div class="row" id="fzPick" role="group" aria-label="Which freezer"><button type="button" data-p="Upstairs" style="flex:1;min-height:48px;font-size:1.05em">⬆️ Upstairs</button><button type="button" data-p="Downstairs" style="flex:1;min-height:48px;font-size:1.05em">⬇️ Downstairs</button></div></div>
@@ -266,7 +267,7 @@ async function write(fn){
  if(!db){fail("Saving isn't available here. Open the page signed in to Claude.");return}
  $("ok").disabled=true;
  const again=scanFlow&&!editing;
- try{await fn();try{localStorage.setItem("fzlast",$("freezer").value)}catch(e){}$("dlg").close();if(again)setTimeout(()=>camStart("open"),400)}catch(e){fail("That didn't save. Check your connection and that you have edit access, then try again.")}
+ try{await fn();try{localStorage.setItem("fzlast",$("freezer").value)}catch(e){}$("dlg").close();if(again)setTimeout(()=>camStart(fastFlow?"fast":"open"),400)}catch(e){fail("That didn't save. Check your connection and that you have edit access, then try again.")}
  $("ok").disabled=false;
 }
 function fail(m){$("err").textContent=m;$("err").hidden=false}
@@ -278,7 +279,7 @@ $("form").onsubmit=e=>{e.preventDefault();const f=fields();if(!f.name){fail("Typ
 $("useIt").onclick=()=>{const no=number();if(no)write(()=>db.doc("items/"+editing).update({...fields(),...no,usedAt:items[editing].usedAt?"":ymd(new Date())}))};
 $("useOne").onclick=()=>write(()=>{const f=fields(),n=parseInt(f.qty);if(n>1)f.qty=f.qty.replace(/^\s*\d+/,n-1);else return db.doc("items/"+editing).update({...f,usedAt:ymd(new Date())});return db.doc("items/"+editing).update(f)});
 $("del").onclick=()=>{if($("del").textContent==="Delete"){$("del").textContent="Tap again to delete";return}write(()=>db.doc("items/"+editing).delete())};
-$("cancel").onclick=()=>{scanFlow=false;$("dlg").close()};$("dlg").addEventListener("cancel",()=>{scanFlow=false});
+$("cancel").onclick=()=>{scanFlow=false;fastFlow=false;$("dlg").close()};$("dlg").addEventListener("cancel",()=>{scanFlow=false;fastFlow=false});
 document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{const d=new Date(($("added").value||ymd(new Date()))+"T12:00"),day=d.getDate();d.setMonth(d.getMonth()+ +b.dataset.m);if(d.getDate()!==day)d.setDate(0);$("useBy").value=ymd(d)});
 $("addBtn").onclick=()=>open(null);
 function route(){if(!ready)return;const m=location.hash.match(/^#([FM]-\d+)$/i);if(!m)return;const l=m[1].toUpperCase();const hit=byNo(l);open(hit?hit.id:null,l);history.replaceState(null,"",location.pathname+location.search)}
@@ -403,21 +404,24 @@ if(/^#[FM]-\d+$/i.test(location.hash))intro.style.display="none",intro.classList
 const codeOf=t=>{const m=String(t||"").trim().match(/(?:^|#)([FM]-\d+)$/i);return m?m[1].toUpperCase().replace(/^([FM]-)(\d+)$/,(x,p,n)=>p==="F-"?p+parseInt(n,10):p+n.padStart(3,"0")):null};
 let stream=null,camMode="open",camLast="",camAt=0,camRun=false;
 function camText(m,bad){$("camMsg").textContent=m;$("camMsg").style.color=bad?"var(--bad)":""}
-function camLabel(){$("camMode").hidden=camMode==="code";$("camT").textContent=camMode==="remove"?"Scan to remove":camMode==="code"?"Scan package barcode":"Scan to add";$("camMode").textContent=camMode==="remove"?"Switch to: scan to add":"Switch to: remove items"}
+function camLabel(){$("camMode").hidden=camMode==="code"||camMode==="fast";$("camSkip").hidden=!(camMode==="fast"&&fast.step!=="label");$("camT").textContent=camMode==="fast"?"Fast add · step "+({label:1,code:2,date:3})[fast.step]+" of 3":camMode==="remove"?"Scan to remove":camMode==="code"?"Scan package barcode":"Scan to add";$("camMode").textContent=camMode==="remove"?"Switch to: scan to add":"Switch to: remove items"}
 async function camStart(mode){
+ if(mode==="fast")fast={step:"label",label:null,code:null,lookup:null,seen:null};
  if(mode!=="code"&&typeof jsQR!=="function"){note("The label reader didn't load. Check your connection and reload.");return}
  if(!ready){note("Your list is still loading.");return}
  camMode=mode;camLast="";camLabel();camText("Starting the camera…");$("cam").showModal();
  if(mode==="code"&&!("BarcodeDetector" in window)){camText("This phone's browser can't read package barcodes. Use Look it up instead.",true);return}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
   try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
-  const v=$("camV");v.srcObject=stream;await v.play();camText(camMode==="remove"?"Point at a label to mark it used.":camMode==="code"?"Point at the barcode on the package.":"Point at a freezer label or the barcode on the package.");camRun=true;camLoop()}
+  const v=$("camV");v.srcObject=stream;await v.play();camText(camMode==="fast"?FASTMSG.label:camMode==="remove"?"Point at a label to mark it used.":camMode==="code"?"Point at the barcode on the package.":"Point at a freezer label or the barcode on the package.");camRun=true;camLoop()}
  catch(e){camText("The camera isn't available. Allow camera access for this page, or use Label from a photo.",true)}
 }
 function camStop(){camRun=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("camV").srcObject=null}
-let bd=null,busy=false,scanFlow=false;
+let bd=null,busy=false,scanFlow=false,fastFlow=false,fast={step:"label"};
+const FASTMSG={label:"Point at the QR label.",code:"✓ Label read. Now the package barcode (or Skip).",date:"✓ Barcode read. Now hold the best-by date steady in the frame (or Skip)."};
 const native="BarcodeDetector" in window;
 async function camScan(v){
+ if(camMode==="fast")return fastScan(v);
  let hit=null;
  if(native){
   try{bd=bd||new BarcodeDetector({formats:["qr_code","ean_13","ean_8","upc_a","upc_e"]});
@@ -472,6 +476,57 @@ $("lkBtn").onclick=async()=>{
  const items=list.map(p=>{const b=document.createElement("button");b.type="button";b.textContent=[(p.brands||"").split(",")[0],p.product_name,p.quantity].filter(Boolean).join(" · ");b.onclick=()=>{applyProduct(p,"Filled in from a match.");box.hidden=true};return b});
  const keep=document.createElement("div");keep.className="sub";keep.textContent=items.length?"Tap a match, or keep what you typed. The type was guessed from the name.":"Nothing found. Kept what you typed. The type was guessed from the name.";
  box.replaceChildren(keep,...items)};
+// ---- fast add: label, then barcode, then best-by date, all in one camera session ----
+function fastStep(n){fast.step=n;camLabel();camText(FASTMSG[n]);try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}if(n==="date")(ocrP=ocrP||loadOcr()).catch(()=>{ocrP=null})}
+async function fastScan(v){
+ const s=fast;
+ if(s.step==="label"){
+  let q=null;
+  if(native){try{bd=bd||new BarcodeDetector({formats:["qr_code","ean_13","ean_8","upc_a","upc_e"]});for(const r of await bd.detect(v))if(r.format==="qr_code"){const c=codeOf(r.rawValue);if(c){q=c;break}}}catch(e){}}
+  if(!q&&typeof jsQR==="function"){const k=Math.min(1,960/v.videoWidth),c=camLoop.c||(camLoop.c=document.createElement("canvas"));c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,c.width,c.height);const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:"dontInvert"});q=r&&codeOf(r.data)}
+  if(q&&camRun&&fast===s){s.label=q;fastStep("code")}
+ }else if(s.step==="code"){
+  if(!native){camText("This phone's browser can't read package barcodes. Tap Skip.",true);return}
+  try{bd=bd||new BarcodeDetector({formats:["qr_code","ean_13","ean_8","upc_a","upc_e"]});
+   for(const r of await bd.detect(v))if(r.format!=="qr_code"&&camRun&&fast===s&&s.step==="code"){s.code=r.rawValue;s.lookup=lookupBarcode(r.rawValue);fastStep("date");break}}catch(e){}
+ }else if(s.step==="date"){await fastOcr(v,s)}
+}
+let ocrW=null,ocrP=null;
+function loadOcr(){return new Promise((res,rej)=>{const go=async()=>{try{ocrW=await Tesseract.createWorker("eng");await ocrW.setParameters({tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-., :",tessedit_pageseg_mode:"6"});res()}catch(e){rej(e)}};if(window.Tesseract)return go();const t=document.createElement("script");t.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";t.onload=go;t.onerror=()=>rej(new Error("load"));document.head.append(t)})}
+async function fastOcr(v,s){
+ if(!ocrW){camText("Loading the date reader (first time only)…");try{await (ocrP=ocrP||loadOcr())}catch(e){ocrP=null;camText("The date reader couldn't load. Tap Skip and type the date.",true);return}if(fast===s&&s.step==="date")camText(FASTMSG.date)}
+ if(!camRun||fast!==s||s.step!=="date")return;
+ const W=v.videoWidth,H=v.videoHeight,cw=Math.round(W*.9),ch=Math.round(H*.5),k=Math.min(2,1400/cw),c=fastOcr.c||(fastOcr.c=document.createElement("canvas"));
+ c.width=Math.round(cw*k);c.height=Math.round(ch*k);const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,(W-cw)/2,(H-ch)/2,cw,ch,0,0,c.width,c.height);
+ const im=x.getImageData(0,0,c.width,c.height),d=im.data;let lo=255,hi=0;for(let i=0;i<d.length;i+=4){const g=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)|0;d[i]=d[i+1]=d[i+2]=g;if(g<lo)lo=g;if(g>hi)hi=g}
+ const sc=255/Math.max(40,hi-lo);for(let i=0;i<d.length;i+=4){const g=Math.max(0,Math.min(255,((d[i]-lo)*sc)|0));d[i]=d[i+1]=d[i+2]=g}x.putImageData(im,0,0);
+ let text="";try{text=(await ocrW.recognize(c)).data.text}catch(e){return}
+ if(!camRun||fast!==s||s.step!=="date")return;
+ const dt=parseBest(text);
+ if(dt){if(s.seen===dt)fastFinish(dt);else{s.seen=dt;camText("Reading "+nice(dt)+"… hold steady.")}}else s.seen=null;
+}
+const MONTHS={JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12};
+function parseBest(text,now){
+ const t=String(text||"").toUpperCase().replace(/[|\\_]/g,"/").replace(/\s+/g," "),today=now||new Date(),lo=today.getTime()-60*864e5,hi=today.getTime()+12*365*864e5;
+ const mk=(y,m,d)=>{y=+y;m=+m;d=+d;if(y<100)y+=2000;const dt=new Date(y,m-1,d,12);if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d)return null;const ts=dt.getTime();return ts>=lo&&ts<=hi?ymd(dt):null};
+ const eom=(y,m)=>{y=+y;if(y<100)y+=2000;return mk(y,m,new Date(y,m,0).getDate())};
+ const out=[],push=(i,v)=>{if(v)out.push([i,v])};let m;
+ for(const r of t.matchAll(/(20\d\d)[-\/. ](\d{1,2})[-\/. ](\d{1,2})/g))push(r.index,mk(r[1],r[2],r[3]));
+ for(const r of t.matchAll(/(?<!\d)(\d{1,2})[-\/. ](\d{1,2})[-\/. ](20\d\d|\d{2})(?!\d)/g)){const a=+r[1],b=+r[2];push(r.index,a>12?mk(r[3],b,a):mk(r[3],a,b))}
+ for(const r of t.matchAll(/(?<!\d)(\d{1,2}) ?([A-Z]{3,9})[ ,.\-\/]*(20\d\d|\d{2})(?!\d)/g)){const mo=MONTHS[r[2].slice(0,3)];if(mo)push(r.index,mk(r[3],mo,r[1]))}
+ for(const r of t.matchAll(/([A-Z]{3,9}) ?(\d{1,2})[ ,.\-\/]+(20\d\d)(?!\d)/g)){const mo=MONTHS[r[1].slice(0,3)];if(mo)push(r.index,mk(r[3],mo,r[2]))}
+ for(const r of t.matchAll(/([A-Z]{3,9})[ ,.\-\/]*(20\d\d)(?!\d)/g)){const mo=MONTHS[r[1].slice(0,3)];if(mo)push(r.index,eom(r[2],mo))}
+ for(const r of t.matchAll(/(?<!\d)(\d{1,2})[-\/](20\d\d)(?!\d)/g))push(r.index,eom(r[2],r[1]));
+ out.sort((a,b)=>a[0]-b[0]);return out.length?out[0][1]:null}
+async function fastFinish(date){
+ const s=fast;camStop();$("cam").close();let p=null;
+ if(s.lookup&&!byNo(s.label)){note("Looking up barcode "+s.code+"…");p=await s.lookup;note("")}
+ const it=byNo(s.label);open(it?it.id:null,s.label);
+ if(!it){if(p&&(p.product_name||p.brands))applyProduct(p,"Filled in from barcode "+s.code+".");else if(s.code)$("dInfo").textContent="Barcode "+s.code+" wasn't found. Type what it is."}
+ if(date){$("useBy").value=date;$("dInfo").textContent=($("dInfo").textContent+" Best-by read as "+nice(date)+".").trim()}
+ else if(!it)$("dInfo").textContent=($("dInfo").textContent+" No best-by date read.").trim();
+}
+$("camSkip").onclick=()=>{if(fast.step==="code")fastStep("date");else if(fast.step==="date")fastFinish(null)};
 function camLoop(){
  if(!camRun)return;const v=$("camV");
  if(!busy&&v.readyState>=2&&v.videoWidth){busy=true;camScan(v).catch(()=>{}).finally(()=>{busy=false})}
@@ -483,9 +538,9 @@ async function camHit(l){
  try{await db.doc("items/"+it.id).update({usedAt:ymd(new Date())});camText("✓ Removed "+it.name+" ("+l+"). Scan the next one.")}
  catch(e){camText("Couldn't save "+l+". Try again.",true);camLast=""}
 }
-$("hCam").onclick=()=>{scanFlow=true;camStart("open")};$("hRem").onclick=()=>{scanFlow=false;camStart("remove")};
+$("hCam").onclick=()=>{scanFlow=true;fastFlow=false;camStart("open")};$("hRem").onclick=()=>{scanFlow=false;fastFlow=false;camStart("remove")};$("hFast").onclick=()=>{scanFlow=true;fastFlow=true;camStart("fast")};
 $("camMode").onclick=()=>{camMode=camMode==="remove"?"open":"remove";camLast="";camLabel();camText(camMode==="remove"?"Point at a label to mark it used.":"Point at a freezer label or the barcode on the package.")};
-$("camClose").onclick=()=>{camStop();$("cam").close();if(!$("dlg").open)scanFlow=false};
+$("camClose").onclick=()=>{camStop();$("cam").close();if(!$("dlg").open)scanFlow=fastFlow=false};
 $("cam").addEventListener("cancel",camStop);
 
 // ---- storage: Google Sheet through the Apps Script web app ----
