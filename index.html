@@ -387,14 +387,22 @@ async function camScan(v){
  const key=hit.q||hit.p;if(key===camLast&&Date.now()-camAt<3500)return;
  camLast=key;camAt=Date.now();if(hit.q)camHit(hit.q);else if(camMode==="code")camFill(hit.p);else camProduct(hit.p);
 }
-const guessType=t=>/meat|poultry|beef|pork|chicken|turkey|steak|bacon|ham|sausage|brat|burger|fish|salmon|shrimp|seafood|ribs|roast|lamb|jerky/i.test(t)?"Meat":/vegetable|fruit|berry|berries|pea|corn|bean|broccoli|spinach|potato|carrot|pepper|veggie|mango|peach/i.test(t)?"Veggies":/soup|chili|stew|leftover|casserole|lasagna|sauce|meal/i.test(t)?"Leftovers":"Other";
+const guessType=t=>/meat|poultry|beef|pork|chicken|turkey|steak|bacon|ham|sausage|brat|burger|fish|salmon|shrimp|seafood|ribs|roast|lamb|jerky/i.test(t)?"Meat":/plant-based|vegetable|veggie|fruit|legume|berry|berries|\bpeas?\b|corn|bean|broccoli|spinach|potato|carrot|pepper|mango|peach|salad|greens|edamame|mushroom|onion|tomato|squash|cauliflower|kale|cabbage|asparagus|zucchini|okra|pineapple|banana|apple|avocado|fries|hash ?brown/i.test(t)?"Veggies":/soup|chili|stew|leftover|casserole|lasagna|sauce|meal/i.test(t)?"Leftovers":"Other";
 async function lookupBarcode(code){
  try{const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,brands,quantity,categories_tags");const j=await r.json();if(j.status===1)return j.product}catch(e){}
  return null}
+function oz(q){
+ q=String(q||"").trim();if(!q)return"";
+ if(/\b(oz|ounces?|lbs?|pounds?)\b/i.test(q)){const m=q.match(/[\d.,]+\s*(fl\.? ?oz|oz|ounces?|lbs?|pounds?)/i);return m?m[0].replace(",","."):q}
+ const m=q.match(/(?:(\d+)\s*[x×]\s*)?([\d]+(?:[.,]\d+)?)\s*(ml|cl|l|g|kg)\b/i);if(!m)return q;
+ let n=parseFloat(m[2].replace(",","."))*(m[1]?+m[1]:1),u=m[3].toLowerCase(),out,unit;
+ if(u==="ml"||u==="cl"||u==="l"){n*=u==="ml"?1:u==="cl"?10:1000;out=n*0.033814;unit="fl oz"}
+ else{n*=u==="kg"?1000:1;out=n*0.035274;unit="oz";if(out>=16){out/=16;unit="lb"}}
+ return (Math.round(out*10)/10).toString()+" "+unit}
 function applyProduct(p,why){
  const b=(p.brands||"").split(",")[0].trim(),n=(p.product_name||"").trim();
  $("name").value=((b&&!n.toLowerCase().includes(b.toLowerCase())?b+" ":"")+n).slice(0,80);
- $("qty").value=(p.quantity||"").slice(0,30);
+ $("qty").value=oz(p.quantity).slice(0,30);
  $("type").value=guessType((p.categories_tags||[]).join(" ")+" "+n);
  $("dInfo").textContent=why+" Check it, pick a shelf, then save."}
 async function camProduct(code){
