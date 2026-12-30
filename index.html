@@ -135,7 +135,7 @@ td .flag{font-size:11px;padding:0 6px}
 <label>Serial number<input id="no" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Leave blank to number it for me"></label>
 <label>What is it?<input id="name" required maxlength="80"></label>
 <div id="finder" class="stack"><div class="row"><button type="button" id="bcBtn">📷 Scan package barcode</button><button type="button" id="lkBtn">🔎 No barcode? Look it up</button></div><div id="lkRes" class="stack" hidden></div></div>
-<div class="two"><label>Type<select id="type"><option>Meat</option><option>Veggies</option><option>Leftovers</option><option>Other</option></select></label>
+<div class="two"><label>Type<select id="type"><option>Meat</option><option>Poultry</option><option>Seafood</option><option>Veggies</option><option>Meals</option><option>Leftovers</option><option>Dairy</option><option>Bread</option><option>Sauces</option><option>Other</option></select></label>
 <label>Shelf<select id="shelf"></select></label></div>
 <label>How much<input id="qty" maxlength="30" placeholder="2 lb, 3 bags"></label>
 <div class="two"><label>Date put in<input id="added" type="date" required></label><label>Use by (optional)<input id="useBy" type="date"></label></div>
@@ -146,7 +146,7 @@ td .flag{font-size:11px;padding:0 6px}
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
 const ZONES=["Shelf 1","Shelf 2","Shelf 3","Drawer 1","Drawer 2","Drawer 3","Drawer 4"],OLD={Top:"Shelf 1",Middle:"Shelf 2",Bottom:"Shelf 3"};
-const API="https://script.google.com/macros/s/AKfycbzrsYYzkAHLbb75YvWYtNFI2Eh59QD3fcZWWuVikMg4t37hOMtLAw3LB2wMt6ZBfJHQ/exec",BASE="https://wicki70.github.io/freezer/",$=id=>document.getElementById(id),LIMIT={Meat:120,Veggies:240,Leftovers:90,Other:180};
+const API="https://script.google.com/macros/s/AKfycbzrsYYzkAHLbb75YvWYtNFI2Eh59QD3fcZWWuVikMg4t37hOMtLAw3LB2wMt6ZBfJHQ/exec",BASE="https://wicki70.github.io/freezer/",$=id=>document.getElementById(id),LIMIT={Meat:120,Poultry:180,Seafood:120,Veggies:240,Meals:90,Leftovers:90,Dairy:180,Bread:90,Sauces:180,Other:180};
 let selecting=false,sel=new Set(),sortKey="days",sortDir=-1,db=null,dl=null,items={},ready=false,view="in",next=1,editing=null,pending=null;
 const pad=n=>"F-"+(parseInt(n,10)||0);
 const serial=i=>i.label||i.serial||"";
@@ -199,7 +199,7 @@ function render(){
  $("list").replaceChildren(...(rows.length?[table]:[]));
  if(ready&&!rows.length)$("list").append(el("p",all.length?"Nothing matches here.":"Nothing in the list yet. Scan a label or add something without one.","sub"));
 }
-const STAPLES=[["Ground beef","Meat"],["Chicken","Meat"],["Pizza","Other"],["Veggies","Veggies"],["Ice cream","Other"],["Leftovers","Leftovers"]];
+const STAPLES=[["Ground beef","Meat"],["Chicken","Poultry"],["Pizza","Meals"],["Veggies","Veggies"],["Ice cream","Dairy"],["Leftovers","Leftovers"]];
 let lastAdded=null,shown=[];
 function pick(id){sel.has(id)?sel.delete(id):sel.add(id);render()}
 function selUI(){
@@ -448,7 +448,7 @@ async function camScan(v){
  const key=hit.q||hit.p;if(key===camLast&&Date.now()-camAt<3500)return;
  camLast=key;camAt=Date.now();if(hit.q)camHit(hit.q);else if(camMode==="code")camFill(hit.p);else camProduct(hit.p);
 }
-const guessType=t=>/meat|poultry|beef|pork|chicken|turkey|steak|bacon|ham|sausage|brat|burger|fish|salmon|shrimp|seafood|ribs|roast|lamb|jerky/i.test(t)?"Meat":/plant-based|vegetable|veggie|fruit|legume|berry|berries|\bpeas?\b|corn|bean|broccoli|spinach|potato|carrot|pepper|mango|peach|salad|greens|edamame|mushroom|onion|tomato|squash|cauliflower|kale|cabbage|asparagus|zucchini|okra|pineapple|banana|apple|avocado|fries|hash ?brown/i.test(t)?"Veggies":/soup|chili|stew|leftover|casserole|lasagna|sauce|meal/i.test(t)?"Leftovers":"Other";
+const guessType=t=>/leftover/i.test(t)?"Leftovers":/pizza|lasagna|mac(aroni)?\s*(&|and|n)\s*cheese|dumpling|pierogi|burrito|enchilada|tikka|masala|curry|\brice\b|\bbowl|entr[eé]e|casserole|\bstew|chili|soup|\bmeals?\b|potato skins|pot ?pie|quesadilla|taquito|egg ?roll/i.test(t)?"Meals":/fish|salmon|shrimp|seafood|\bcod\b|tilapia|crab|lobster|scallop|tuna|haddock/i.test(t)?"Seafood":/poultry|chicken|turkey|\bduck\b/i.test(t)?"Poultry":/meat|beef|pork|steak|bacon|\bham\b|sausage|\bbrats?\b|burger|ribs|roast|lamb|jerky|kielbasa|hot ?dogs?|brisket|\bstrip\b|sirloin|ribeye|filet|tenderloin|\bchops?\b/i.test(t)?"Meat":/dairy|cheese|(?<!peanut )(?<!almond )(?<!nut )butter|cream|milk|yogurt|whipped|gelato|sorbet|dessert/i.test(t)?"Dairy":/bread|bagel|\bbuns?\b|\brolls?\b|waffle|pancake|dough|tortilla|biscuit|muffin|toast|pita|naan|croissant|pastry/i.test(t)?"Bread":/sauce|salsa|gravy|broth|\bstock\b|pesto|marinara|dressing/i.test(t)?"Sauces":/plant-based|vegetable|veggie|fruit|legume|berry|berries|\bpeas?\b|corn|bean|broccoli|spinach|potato|carrot|pepper|mango|peach|salad|greens|edamame|mushroom|onion|tomato|squash|cauliflower|kale|cabbage|asparagus|zucchini|okra|pineapple|banana|apple|avocado|fries|hash ?brown|tots?\b/i.test(t)?"Veggies":"Other";
 async function lookupBarcode(code){
  try{const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,brands,quantity,categories_tags");const j=await r.json();if(j.status===1)return j.product}catch(e){}
  return null}
