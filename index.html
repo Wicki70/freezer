@@ -50,6 +50,21 @@ canvas{width:100%;height:auto;background:#fff;border:1px solid var(--line)}
 #home>button{height:72px}#home button{min-height:52px;font:600 18px var(--display);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 #home button span{font-size:24px;line-height:1}#home input{grid-column:1/-1}#home button.wide{min-height:52px}
 #revList .two{grid-template-columns:auto 1fr;align-items:center}#revList input[type=checkbox]{width:24px;min-height:24px}
+
+#strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#strip div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}#strip small{display:block;color:var(--mute);font-size:12px}#strip b{font:600 24px var(--display)}
+#strip div.w{background:var(--warnbg);border-color:transparent}#strip div.w small,#strip div.w b{color:var(--warn)}#strip div.d{background:var(--badbg);border-color:transparent}#strip div.d small,#strip div.d b{color:var(--bad)}
+#chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}#chips button{white-space:nowrap;border-radius:99px;min-height:34px;padding:4px 12px;font-size:14px;flex:none}
+#chips button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;margin:0 0 8px;overflow:hidden}
+.card.hot{border-left-color:var(--warn)}.card.over{border-left-color:var(--bad)}.card.picked{background:var(--warnbg)}
+.card>.hd{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:10px 12px}
+.card .t1{display:flex;justify-content:space-between;align-items:center;gap:8px}.card .t1 b{font-size:16px;overflow-wrap:anywhere}.card .t1 span{color:var(--mute);font-size:13px;white-space:nowrap}
+.card .t2{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.card .t2 .r{margin-left:auto;font-size:13px;color:var(--mute)}
+.chip{font-size:12px;padding:2px 9px;border-radius:99px;background:var(--bg);color:var(--mute)}
+.card .pk{border-top:1px solid var(--line)}.card .pr{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}.card .pr:last-child{border-bottom:0}
+.card .pr>div{flex:1;cursor:pointer}.card .pr small{display:block;color:var(--mute);font-size:12px}.card .pr button{min-height:34px;padding:3px 10px;font-size:13px}
+.card .chk{width:24px;min-height:24px;margin-right:8px}
 #list{overflow-x:auto}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
 th,td{padding:7px 1px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
@@ -91,9 +106,12 @@ td .flag{font-size:11px;padding:0 6px}
 </section>
 <input id="qrPhoto" type="file" accept="image/*" hidden>
 <section id="listView" class="stack" hidden>
+<div id="strip"></div>
 <input id="q" type="search" placeholder="Search name or label number" aria-label="Search">
 <div class="row fzSw" role="group" aria-label="Which freezer"><button type="button" data-fz="All">All</button><button type="button" data-fz="Upstairs">⬆️ Upstairs</button><button type="button" data-fz="Downstairs">⬇️ Downstairs</button></div>
-<div class="two"><select id="fType" aria-label="Filter by type"></select><select id="fShelf" aria-label="Filter by shelf"></select></div>
+<div id="chips" role="group" aria-label="Filter by category"></div>
+<select id="fType" aria-label="Filter by type" hidden></select>
+<div class="two"><select id="fShelf" aria-label="Filter by shelf"></select><div class="row" style="flex-wrap:nowrap"><select id="sortSel" aria-label="Sort by" style="flex:1"><option value="id">Sort: Label</option><option value="name">Sort: Name</option><option value="end">Sort: Eat by</option><option value="days">Sort: Days in</option></select><button type="button" id="sortDir" aria-label="Reverse sort order" style="width:44px;padding:0">▲</button></div></div>
 
 <button id="soon" aria-pressed="false">Show only “use soon”</button>
 <button type="button" id="selBtn">☑ Select</button>
@@ -133,7 +151,7 @@ td .flag{font-size:11px;padding:0 6px}
 <h2 id="dTitle"></h2><div id="dInfo" class="sub"></div>
 <div><div class="sub" style="margin-bottom:4px">Which freezer is it going in?</div><input type="hidden" id="freezer" value="Upstairs"><div class="row" id="fzPick" role="group" aria-label="Which freezer"><button type="button" data-p="Upstairs" style="flex:1;min-height:48px;font-size:1.05em">⬆️ Upstairs</button><button type="button" data-p="Downstairs" style="flex:1;min-height:48px;font-size:1.05em">⬇️ Downstairs</button></div></div>
 <label>Serial number<input id="no" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Leave blank to number it for me"></label>
-<label>What is it?<input id="name" required maxlength="80"></label>
+<label>What is it?<input id="name" required maxlength="80" list="nameList" autocomplete="off"></label><datalist id="nameList"></datalist>
 <div id="finder" class="stack"><div class="row"><button type="button" id="bcBtn">📷 Scan package barcode</button><button type="button" id="lkBtn">🔎 No barcode? Look it up</button></div><div id="lkRes" class="stack" hidden></div></div>
 <div class="two"><label>Type<select id="type"><option>Meat</option><option>Poultry</option><option>Seafood</option><option>Veggies</option><option>Meals</option><option>Leftovers</option><option>Dairy</option><option>Bread</option><option>Sauces</option><option>Other</option></select></label>
 <label>Shelf<select id="shelf"></select></label></div>
@@ -147,6 +165,7 @@ td .flag{font-size:11px;padding:0 6px}
 <script>
 const ZONES=["Shelf 1","Shelf 2","Shelf 3","Drawer 1","Drawer 2","Drawer 3","Drawer 4"],OLD={Top:"Shelf 1",Middle:"Shelf 2",Bottom:"Shelf 3"};
 const API="https://script.google.com/macros/s/AKfycbzrsYYzkAHLbb75YvWYtNFI2Eh59QD3fcZWWuVikMg4t37hOMtLAw3LB2wMt6ZBfJHQ/exec",BASE="https://wicki70.github.io/freezer/",$=id=>document.getElementById(id),LIMIT={Meat:120,Poultry:180,Seafood:120,Veggies:240,Meals:90,Leftovers:90,Dairy:180,Bread:90,Sauces:180,Other:180};
+const TYPEC={Meat:["#F7C1C1","#791F1F"],Poultry:["#FAC775","#633806"],Seafood:["#B5D4F4","#0C447C"],Veggies:["#C0DD97","#27500A"],Meals:["#CECBF6","#3C3489"],Leftovers:["#D1D1D1","#2C2C2C"],Dairy:["#9FE1CB","#04342C"],Bread:["#F5C4B3","#4A1B0C"],Sauces:["#F4C0D1","#4B1528"],Other:["#D1D1D1","#2C2C2C"]},openG=new Set(),gkey=n=>String(n).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 let selecting=false,sel=new Set(),sortKey="days",sortDir=-1,db=null,dl=null,items={},ready=false,view="in",next=1,editing=null,pending=null;
 const pad=n=>"F-"+(parseInt(n,10)||0);
 const serial=i=>i.label||i.serial||"";
@@ -175,7 +194,8 @@ function render(){
  options($("fType"),"All types",Object.keys(LIMIT));options($("fShelf"),"All shelves",shelves);
  cabinet(inn);
  const q=$("q").value.trim().toLowerCase(),onlySoon=$("soon").getAttribute("aria-pressed")==="true";
- const rows=(view==="used"?all.filter(i=>i.usedAt):inn).filter(i=>(!q||(i.name+" "+serial(i)).toLowerCase().includes(q))&&(!$("fType").value||i.type===$("fType").value)&&(!$("fShelf").value||i.shelf===$("fShelf").value)&&(!onlySoon||view==="used"||flag(i)));
+ const base=(view==="used"?all.filter(i=>i.usedAt):inn).filter(i=>(!q||(i.name+" "+serial(i)).toLowerCase().includes(q))&&(!$("fShelf").value||i.shelf===$("fShelf").value)&&(!onlySoon||view==="used"||flag(i)));
+ const rows=base.filter(i=>!$("fType").value||i.type===$("fType").value);
  const used=view==="used",today=ymd(new Date()),age=i=>Math.max(0,days(i.added,i.usedAt||today));
  const spotName=i=>[F==="All"?fzOf(i):"",OLD[i.shelf]||i.shelf||""].filter(Boolean).join(" · ");
  // without a use-by date, suggest one from the same age limit that raises "Use soon"
@@ -186,17 +206,43 @@ function render(){
  rows.sort((a,b)=>{const x=get(a),y=get(b);return (typeof x==="number"?x-y:x.localeCompare(y,undefined,{numeric:true}))*sortDir||a.name.localeCompare(b.name)});
  const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
  const day=d=>d?new Date(d+"T12:00").toLocaleDateString(undefined,d.slice(0,4)===today.slice(0,4)?{month:"short",day:"numeric"}:{month:"numeric",day:"numeric",year:"2-digit"}):"–";
- const table=document.createElement("table"),head=table.createTHead().insertRow(),body=table.createTBody();
- if(selecting)head.insertCell().className="chk";
- for(const [key,title] of cols){const th=document.createElement("th"),b=el("button",title+(key===sortKey?(sortDir>0?" ▲":" ▼"):""));b.type="button";th.setAttribute("aria-sort",key!==sortKey?"none":sortDir>0?"ascending":"descending");
-  b.onclick=()=>{sortDir=key===sortKey?-sortDir:key==="days"?-1:1;sortKey=key;render()};th.append(b);head.append(th)}
- for(const i of rows){const tr=body.insertRow(),f=!used&&flag(i);if(f)tr.className=f[1]?"over":"hot";tr.onclick=()=>selecting?pick(i.id):open(i.id);
-  if(selecting){const c=tr.insertCell(),k=document.createElement("input");c.className="chk";k.type="checkbox";k.checked=sel.has(i.id);k.setAttribute("aria-label","Select "+i.name);k.onclick=e=>{e.stopPropagation();pick(i.id)};c.append(k);if(k.checked)tr.className+=" picked"}
-  const name=el("button",i.name,"nm");name.type="button";const idc=tr.insertCell();idc.textContent=serial(i)||"–";idc.style.whiteSpace="nowrap";idc.style.fontWeight="600";const t=tr.insertCell();t.append(name,el("small",spotName(i)));if(f)t.append(el("span",f[0],"flag "+f[1]));
-  const end=tr.insertCell();if(used)end.textContent=day(i.usedAt);else if(i.useBy)end.textContent=day(i.useBy);else{end.textContent="about "+day(eatBy(i));end.className="guess"}
-  tr.insertCell().textContent=String(age(i))}
+
+ $("sortSel").value=sortKey;$("sortDir").textContent=sortDir>0?"▲":"▼";
+ const pb=(t,c)=>{const e=el("span",t,"chip");if(c){e.style.background=c[0];e.style.color=c[1]}return e};
+ const endTxt=i=>used?"Used "+day(i.usedAt):i.useBy?"Use by "+day(i.useBy):"about "+day(eatBy(i));
+ const markUsed=async id=>{try{await db.doc("items/"+id).update({usedAt:ymd(new Date())})}catch(e){note("Couldn't save that. Try again.")}};
+ const groups=[],gi={};
+ for(const i of rows){const k=(!used&&!selecting)?gkey(i.name):"";if(k&&gi[k]!==undefined)groups[gi[k]].list.push(i);else{if(k)gi[k]=groups.length;groups.push({k,list:[i]})}}
+ const cardEls=[];
+ for(const g of groups){
+  const L=g.list,i=L.reduce((m,x)=>(x.name.replace(/[^A-Z]/g,"").length>m.name.replace(/[^A-Z]/g,"").length?x:m),L[0]),multi=L.length>1,fl=L.map(x=>!used&&flag(x)).filter(Boolean),worst=fl.find(x=>x[1])||fl[0];
+  const card=document.createElement("div");card.className="card"+(worst?(worst[1]?" over":" hot"):"");
+  const hd=document.createElement("button");hd.type="button";hd.className="hd";
+  const t1=el("div","","t1"),nm=el("b",i.name);t1.append(nm,el("span",multi?"x"+L.length+(openG.has(g.k)?" ▲":" ▼"):serial(i)||""));
+  const t2=el("div","","t2");t2.append(pb(i.type||"Other",TYPEC[i.type]||TYPEC.Other));
+  const fzs=[...new Set(L.map(fzOf))];
+  if(multi){const c={};L.forEach(x=>c[fzOf(x)]=(c[fzOf(x)]||0)+1);if(F==="All")t2.append(pb(fzs.map(z=>c[z]+" "+z.toLowerCase()).join(", ")));}
+  else{if(F==="All")t2.append(pb(fzOf(i)));if(i.qty)t2.append(pb(i.qty))}
+  const ends=L.map(x=>x.useBy||eatBy(x)).sort(),r=el("span","","r");
+  if(worst){const f=el("span",(multi&&fl.length<L.length?fl.length+" ":"")+worst[0],"flag "+worst[1]);t2.append(f)}
+  r.textContent=multi?"Oldest: "+day(ends[0]):endTxt(i);t2.append(r);
+  hd.append(t1,t2);card.append(hd);
+  if(selecting){const k=document.createElement("input");k.type="checkbox";k.className="chk";k.checked=sel.has(i.id);k.setAttribute("aria-label","Select "+i.name);k.onclick=e=>e.stopPropagation();t1.prepend(k);if(k.checked)card.classList.add("picked");hd.onclick=()=>pick(i.id)}
+  else if(multi){hd.setAttribute("aria-expanded",String(openG.has(g.k)));hd.onclick=()=>{openG.has(g.k)?openG.delete(g.k):openG.add(g.k);render()};
+   if(openG.has(g.k)){const pk=el("div","","pk");for(const x of L){const row=el("div","","pr"),info=document.createElement("div");info.append(el("b",serial(x)||"–"),el("small",[fzOf(x),OLD[x.shelf]||x.shelf||"","added "+day(x.added),endTxt(x)].filter(Boolean).join(" · ")));info.onclick=()=>open(x.id);const ub=el("button","Used it up");ub.type="button";ub.onclick=()=>markUsed(x.id);row.append(info,ub);pk.append(row)}card.append(pk)}}
+  else hd.onclick=()=>open(i.id);
+  cardEls.push(card);
+ }
+ const list=cardEls;
+
+ {const cnt={};base.forEach(i=>{const t=i.type||"Other";cnt[t]=(cnt[t]||0)+1});const cur=$("fType").value,ch=[];
+  const mk=(label,val,c)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-pressed",String(cur===val));if(c){b.style.background=c[0];b.style.color=c[1];b.style.borderColor=c[0]}b.onclick=()=>{$("fType").value=val;render()};ch.push(b)};
+  mk("All "+base.length,"");Object.keys(LIMIT).filter(t=>cnt[t]).forEach(t=>mk(t+" "+cnt[t],t,TYPEC[t]));$("chips").replaceChildren(...ch);}
+ {const bad=inn.filter(i=>{const f=flag(i);return f&&f[1]}).length,sn=soon-bad,mkT=(l,v,c)=>{const d=document.createElement("div");if(c)d.className=c;d.append(el("small",l),el("b",String(v)));return d};
+  $("strip").replaceChildren(mkT("In freezer",inn.length),mkT("Use soon",sn,sn?"w":""),mkT("Past date",bad,bad?"d":""))}
+ $("nameList").replaceChildren(...[...Object.values(items).reduce((m,i)=>{const k=gkey(i.name),u=x=>x.replace(/[^A-Z]/g,"").length;if(!m.has(k)||u(i.name)>u(m.get(k)))m.set(k,i.name);return m},new Map()).values()].sort().map(n=>{const o=document.createElement("option");o.value=n;return o}));
  shown=rows.map(i=>i.id);selUI();
- $("list").replaceChildren(...(rows.length?[table]:[]));
+ $("list").replaceChildren(...list);
  if(ready&&!rows.length)$("list").append(el("p",all.length?"Nothing matches here.":"Nothing in the list yet. Scan a label or add something without one.","sub"));
 }
 const STAPLES=[["Ground beef","Meat"],["Chicken","Poultry"],["Pizza","Meals"],["Veggies","Veggies"],["Ice cream","Dairy"],["Leftovers","Leftovers"]];
@@ -209,6 +255,7 @@ function selUI(){
  $("selAll").textContent=shown.length&&shown.every(id=>sel.has(id))?"Clear all":"Select all shown";
 }
 function selMode(on){selecting=on;sel=new Set();$("selDel").dataset.arm="";render()}
+$("sortSel").onchange=()=>{sortKey=$("sortSel").value;sortDir=sortKey==="days"?-1:1;render()};$("sortDir").onclick=()=>{sortDir=-sortDir;render()};
 $("selBtn").onclick=()=>selMode(true);$("selCancel").onclick=()=>selMode(false);
 $("selAll").onclick=()=>{const all=shown.length&&shown.every(id=>sel.has(id));shown.forEach(id=>all?sel.delete(id):sel.add(id));$("selDel").dataset.arm="";render()};
 $("selDel").onclick=async()=>{
@@ -261,7 +308,7 @@ function number(){
 }
 function open(id,label){
  const i=id?items[id]:null;editing=i?id:null;pending=label||(i&&i.label)||null;
- $("form").reset();$("err").hidden=true;
+ $("form").reset();$("err").hidden=true;$("name").dataset.auto="";
  const extra=i&&i.shelf&&!ZONES.includes(i.shelf)?[i.shelf]:[];
  $("shelf").replaceChildren(new Option("Not picked",""),...ZONES.concat(extra).map(z=>new Option(z)));
  $("dTitle").textContent=(i?"Edit":"Add")+(pending?" "+pending:i&&i.serial?" "+i.serial:" item");
@@ -282,6 +329,7 @@ async function write(fn){
  $("ok").disabled=false;
 }
 function fail(m){$("err").textContent=m;$("err").hidden=false}
+$("name").addEventListener("input",()=>{if(editing)return;const k=gkey($("name").value);if(!k)return;const m=Object.values(items).filter(i=>gkey(i.name)===k).sort((a,b)=>(b.added||"").localeCompare(a.added||""))[0];if(!m||$("name").dataset.auto===k)return;$("name").dataset.auto=k;$("name").value=m.name;if(m.type)$("type").value=m.type;if(!$("qty").value&&m.qty)$("qty").value=m.qty;if(m.shelf&&[...$("shelf").options].some(o=>o.value===m.shelf)&&!$("shelf").value)$("shelf").value=m.shelf});
 const fields=()=>({name:$("name").value.trim(),type:$("type").value,shelf:$("shelf").value.trim(),freezer:$("freezer").value,qty:$("qty").value.trim(),added:$("added").value,useBy:$("useBy").value});
 $("form").onsubmit=e=>{e.preventDefault();const f=fields();if(!f.name){fail("Type what it is first.");return}
  const no=number();if(!no)return;
@@ -654,4 +702,3 @@ if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceW
  db.doc("meta/labels").onSnapshot(s=>{if(s.exists){next=s.data().next;$("start").value=next;if(view==="lab")draw()}});
 })();
 </script></body></html>
-<!-- rebuild 1798673413 -->
